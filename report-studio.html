@@ -1,0 +1,1272 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>화재·안전사고 조사 및 예방 통합 스튜디오</title>
+<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+<style>
+  :root {
+    --navy: #1e293b;
+    --navy-light: #334155;
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --line: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --primary: #2563eb;
+    --primary-soft: #eff6ff;
+    --accent: #7c3aed;
+    --accent-soft: #f5f3ff;
+    --green: #16a34a;
+    --green-soft: #f0fdf4;
+    --orange: #ea580c;
+    --orange-soft: #fff7ed;
+    --red: #dc2626;
+    --red-soft: #fef2f2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Malgun Gothic", "맑은 고딕", -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  /* 로그인 화면 */
+  #loginScreen {
+    position: fixed; inset: 0; background: linear-gradient(135deg, #0f172a, #1e293b);
+    display: flex; align-items: center; justify-content: center; z-index: 9999; padding: 16px;
+  }
+  .login-box {
+    background: #fff; width: 100%; max-width: 390px; border-radius: 18px;
+    padding: 28px; box-shadow: 0 20px 45px rgba(0,0,0,0.35);
+  }
+  .login-box h2 { margin: 0 0 6px; font-size: 21px; color: var(--navy); font-weight: 800; text-align: center; }
+  .login-sub { font-size: 12.5px; color: var(--muted); text-align: center; margin-bottom: 20px; line-height: 1.45; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12px; font-weight: 700; color: #475569; margin-bottom: 6px; }
+  .field input, .field textarea, .field select {
+    width: 100%; padding: 11px 12px; border: 1px solid #cbd5e1; border-radius: 10px;
+    font-size: 14px; font-family: inherit; outline: none; background: #f8fafc;
+  }
+  .field input:focus, .field textarea:focus { border-color: var(--primary); background: #fff; box-shadow: 0 0 0 3px rgba(37,99,235,0.12); }
+  .login-error { display: none; background: var(--red-soft); color: var(--red); font-size: 12.5px; font-weight: 700; padding: 9px 12px; border-radius: 8px; margin-bottom: 12px; }
+
+  /* 버튼 */
+  button {
+    border: none; border-radius: 10px; padding: 10px 15px; font-size: 13.5px;
+    font-weight: 700; cursor: pointer; font-family: inherit; transition: all 0.15s;
+    background: var(--primary); color: #fff;
+  }
+  button:hover { filter: brightness(0.95); }
+  button:active { transform: scale(0.98); }
+  button:disabled { opacity: 0.55; cursor: not-allowed; }
+  button.secondary { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+  button.accent { background: linear-gradient(135deg, var(--primary), var(--accent)); color: #fff; }
+  button.success { background: var(--green); color: #fff; }
+  button.danger { background: var(--red-soft); color: var(--red); border: 1px solid #fca5a5; }
+  button.small { padding: 7px 11px; font-size: 12px; border-radius: 8px; }
+
+  /* 상단 헤더 */
+  .studio-header {
+    background: linear-gradient(135deg, var(--navy), #334155);
+    color: #fff; padding: 14px 20px; display: flex; align-items: center;
+    justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    box-shadow: 0 4px 12px rgba(15,23,42,0.18); position: sticky; top: 0; z-index: 100;
+  }
+  .studio-brand { display: flex; align-items: center; gap: 10px; }
+  .studio-brand h1 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.3px; }
+  .studio-brand .sub { font-size: 11.5px; color: #cbd5e1; font-weight: 600; }
+  .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  /* 메인 레이아웃 */
+  .layout {
+    max-width: 1440px; margin: 0 auto; padding: 16px;
+    display: grid; grid-template-columns: 340px 1fr; gap: 16px; align-items: start;
+  }
+  @media (max-width: 960px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+
+  .panel {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 16px; box-shadow: 0 4px 14px rgba(15,23,42,0.04);
+  }
+  .panel-title {
+    font-size: 15px; font-weight: 800; color: var(--navy); margin: 0 0 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+
+  /* 좌측 사이드바: 보관함 탭 & 리스트 */
+  .sidebar { position: sticky; top: 76px; max-height: calc(100vh - 96px); display: flex; flex-direction: column; }
+  @media (max-width: 960px) { .sidebar { position: static; max-height: none; } }
+
+  .mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+  .mode-tab {
+    background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;
+    padding: 9px 6px; font-size: 13px; border-radius: 10px;
+  }
+  .mode-tab.active.apt { background: #fff7ed; color: #c2410c; border-color: #fdba74; }
+  .mode-tab.active.traffic { background: #eff6ff; color: #1d4ed8; border-color: #93c5fd; }
+
+  .archive-list { overflow-y: auto; flex: 1; padding-right: 2px; margin-top: 8px; max-height: 62vh; }
+  .archive-item {
+    border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px;
+    margin-bottom: 8px; background: #f8fafc; cursor: pointer; transition: all 0.15s;
+  }
+  .archive-item:hover { border-color: #93c5fd; background: #fff; }
+  .archive-item.active { border: 2px solid var(--primary); background: var(--primary-soft); }
+  .archive-item-title { font-size: 13.5px; font-weight: 800; color: var(--navy); margin-bottom: 4px; word-break: keep-all; }
+  .archive-item-meta { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+  .badge-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .badge { font-size: 10.5px; font-weight: 700; padding: 2px 6px; border-radius: 5px; background: #e2e8f0; color: #334155; }
+  .badge.warn { background: #fee2e2; color: #b91c1c; }
+  .badge.info { background: #e0f2fe; color: #0369a1; }
+  .badge.prev { background: #f5f3ff; color: #6d28d9; }
+
+  /* 우측 워크스페이스 탭 */
+  .work-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; border-bottom: 2px solid var(--line); padding-bottom: 10px; }
+  .work-tab {
+    background: #f8fafc; color: #475569; border: 1px solid #cbd5e1;
+    padding: 9px 14px; font-size: 13px; border-radius: 10px;
+  }
+  .work-tab.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+  /* 사진 카드 그리드 */
+  .photo-toolbar {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+    background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 12px; padding: 12px 14px; margin-bottom: 14px;
+  }
+  .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+  .photo-card {
+    border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #fff;
+    box-shadow: 0 2px 8px rgba(15,23,42,0.04); display: flex; flex-direction: column;
+  }
+  .photo-img-wrap { position: relative; background: #0f172a; aspect-ratio: 4/3; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .photo-img-wrap img { width: 100%; height: 100%; object-fit: contain; }
+  .photo-num-badge {
+    position: absolute; top: 8px; left: 8px; background: rgba(15,23,42,0.82);
+    color: #fff; font-size: 11px; font-weight: 800; padding: 4px 8px; border-radius: 6px;
+  }
+  .photo-del-btn {
+    position: absolute; top: 8px; right: 8px; background: rgba(220,38,38,0.9);
+    color: #fff; padding: 4px 8px; font-size: 11px; border-radius: 6px;
+  }
+  .photo-body { padding: 12px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .photo-body label { font-size: 11px; font-weight: 800; color: #475569; margin-bottom: -4px; }
+  .photo-body input, .photo-body textarea {
+    width: 100%; padding: 8px 9px; border: 1px solid #cbd5e1; border-radius: 8px;
+    font-size: 12.5px; font-family: inherit; resize: vertical;
+  }
+  .vuln-box { background: var(--accent-soft); border: 1px solid #ddd6fe; border-radius: 8px; padding: 8px; }
+  .vuln-box label { color: #6d28d9 !important; }
+
+  /* 보고서 편집 섹션 */
+  .report-sec { margin-bottom: 14px; }
+  .report-sec label { display: block; font-size: 13px; font-weight: 800; color: var(--navy); margin-bottom: 6px; }
+  .report-sec textarea {
+    width: 100%; min-height: 120px; padding: 10px 12px; border: 1px solid #cbd5e1;
+    border-radius: 10px; font-size: 13.5px; line-height: 1.55; font-family: inherit; resize: vertical;
+  }
+  .diagram-preview {
+    background: #f8fafc; border: 1px solid var(--line); border-radius: 12px; padding: 10px;
+    text-align: center; margin-bottom: 14px;
+  }
+  .diagram-preview img { max-width: 100%; max-height: 280px; border-radius: 6px; border: 1px solid #cbd5e1; }
+
+  /* 예방 안내문 미리보기 */
+  .prevention-sheet {
+    border: 2px solid var(--navy); border-radius: 12px; padding: 22px; background: #fff;
+    margin-top: 12px; line-height: 1.65;
+  }
+  .prevention-sheet h2 {
+    margin: 0 0 8px; font-size: 20px; color: var(--navy);
+    border-bottom: 2px solid var(--orange); padding-bottom: 8px;
+  }
+  .export-bar {
+    display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end;
+    margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line);
+  }
+  .status-banner {
+    font-size: 12.5px; font-weight: 700; padding: 10px 12px; border-radius: 10px;
+    background: var(--primary-soft); color: #1d4ed8; margin-bottom: 12px; border: 1px solid #bfdbfe;
+    display: none;
+  }
+  .empty-state {
+    text-align: center; padding: 60px 20px; color: var(--muted); font-size: 14.5px; font-weight: 600; line-height: 1.6;
+  }
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(15,23,42,0.55); display: none;
+    align-items: center; justify-content: center; z-index: 10000; padding: 16px;
+  }
+  .modal-card {
+    background: #fff; width: 100%; max-width: 420px; border-radius: 16px; padding: 20px;
+    box-shadow: 0 20px 35px rgba(0,0,0,0.25);
+  }
+
+  /* 통합 스튜디오 진입용 작은 보조 버튼 */
+  .studio-link-wrap {
+    margin-top: 28px;
+    text-align: center;
+  }
+  .studio-mini-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 18px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    transition: all 0.2s ease;
+  }
+  .studio-mini-btn:hover {
+    border-color: #2563eb;
+    color: #1d4ed8;
+    background: #eff6ff;
+    transform: translateY(-1px);
+  }
+
+</style>
+</head>
+<body>
+
+<!-- 로그인 화면 -->
+<div id="loginScreen">
+  <div class="login-box">
+    <h2>🔬 조사·예방 통합 스튜디오</h2>
+    <div class="login-sub">공동주택·교통사고 현황판 보관함 연동<br>비전 AI 사진 분석 · 보고서 완성 · 예방 안내문 제작</div>
+    <div class="field">
+      <label>이메일 아이디 (기존 현황판 계정)</label>
+      <input type="email" id="loginEmail" placeholder="team@seoul.go.kr">
+    </div>
+    <div class="field">
+      <label>비밀번호</label>
+      <input type="password" id="loginPwd" placeholder="비밀번호 입력" onkeydown="if(event.key==='Enter') doLogin()">
+    </div>
+    <div id="loginError" class="login-error"></div>
+    <button type="button" id="btnDoLogin" style="width:100%; padding:12px; font-size:15px;" onclick="doLogin()">통합 로그인</button>
+    <div style="font-size:11.5px; color:#64748b; text-align:center; margin-top:14px; line-height:1.45;">
+      ※ 공동주택·교통사고 두 Firebase 프로젝트에 동시 접속합니다.<br>
+      두 시스템의 이메일·비밀번호가 같으면 한 번에 모두 불러옵니다.
+    </div>
+  </div>
+</div>
+
+<!-- API 키 설정 모달 -->
+<div id="apiKeyModal" class="modal-overlay" onclick="if(event.target===this) closeApiKeyModal()">
+  <div class="modal-card">
+    <h3 style="margin:0 0 8px; color:var(--navy); font-size:16px;">🔑 Gemini API 키 설정</h3>
+    <p style="font-size:12px; color:var(--muted); margin:0 0 12px; line-height:1.5;">
+      비전 AI 사진 분석과 예방 안내문 생성에 사용됩니다. 키는 서버가 아닌 현재 기기 브라우저(<code>localStorage</code>)에만 저장됩니다.
+    </p>
+    <div class="field">
+      <label>Gemini API Key</label>
+      <input type="password" id="geminiApiKeyInput" placeholder="AIza... 키 붙여넣기">
+    </div>
+    <div style="display:flex; justify-content:flex-end; gap:8px;">
+      <button type="button" class="secondary" onclick="closeApiKeyModal()">닫기</button>
+      <button type="button" onclick="saveApiKey()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 메인 앱 -->
+<div id="appRoot" style="display:none;">
+  <header class="studio-header">
+    <div class="studio-brand">
+      <div>
+        <h1>🔬 화재·안전사고 조사 및 예방 통합 스튜디오</h1>
+        <div class="sub" id="userStatusText">로그인 확인 중...</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="small secondary" onclick="openApiKeyModal()" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.28);">🔑 API 키</button>
+      <button type="button" class="small secondary" onclick="refreshArchiveList()" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.28);">🔄 보관함 새로고침</button>
+      <button type="button" class="small danger" onclick="doLogout()">로그아웃</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- 좌측: 통합 보관함 -->
+    <aside class="panel sidebar">
+      <div class="panel-title">
+        <span>📚 보고서 보관함</span>
+        <span id="archiveCountBadge" style="font-size:12px; color:var(--primary);">0건</span>
+      </div>
+      <div class="mode-tabs">
+        <button type="button" class="mode-tab active apt" id="tabApt" onclick="switchMode('apt')">🏢 공동주택</button>
+        <button type="button" class="mode-tab traffic" id="tabTraffic" onclick="switchMode('traffic')">🚗 교통사고</button>
+      </div>
+      <div class="field" style="margin-bottom:6px;">
+        <input type="text" id="archiveSearch" placeholder="제목, 대상물/장소, 번호, 작성자 검색..." oninput="renderArchiveList()" style="padding:9px 10px; font-size:13px;">
+      </div>
+      <div id="archiveList" class="archive-list">
+        <div class="empty-state" style="padding:30px 10px;">보관함을 불러오는 중...</div>
+      </div>
+    </aside>
+
+    <!-- 우측: 통합 분석·편집·예방 워크스페이스 -->
+    <section class="panel" id="workspacePanel">
+      <div id="emptyWorkspace" class="empty-state">
+        좌측 보관함에서 분석할 사건을 선택하세요.<br>
+        <span style="font-size:12.5px; font-weight:500;">현장 사진을 올리면 비전 AI가 <b>연소·파손 소견</b>과 <b>예방 취약점</b>을 동시에 추출해 조사서와 예방 안내문에 반영합니다.</span>
+      </div>
+
+      <div id="activeWorkspace" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+          <div>
+            <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px;">
+              <span id="activeTypeBadge" class="badge info">공동주택</span>
+              <span id="activeSavedAt" style="font-size:11.5px; color:var(--muted);"></span>
+            </div>
+            <h2 id="activeCaseHeading" style="margin:0; font-size:20px; color:var(--navy);"></h2>
+          </div>
+          <button type="button" class="success" id="btnSaveArchive" onclick="saveCaseBackToArchive()">☁️ 보관함 덮어쓰기 저장</button>
+        </div>
+
+        <div id="statusBanner" class="status-banner"></div>
+
+        <!-- 작업 탭 -->
+        <div class="work-tabs">
+          <button type="button" class="work-tab active" data-tab="photos" onclick="switchWorkTab('photos')">📷 1. 현장 사진 · 비전 AI 분석</button>
+          <button type="button" class="work-tab" data-tab="report" onclick="switchWorkTab('report')">📄 2. 조사서 본문 편집</button>
+          <button type="button" class="work-tab" data-tab="prevention" onclick="switchWorkTab('prevention')">🛡️ 3. 예방 취약점 · 안내문</button>
+        </div>
+
+        <!-- 탭 1: 사진 · 비전 AI -->
+        <div id="pane-photos">
+          <div class="photo-toolbar">
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+              <input type="file" id="photoFileInput" accept="image/*" multiple style="display:none;" onchange="handlePhotoFiles(this.files)">
+              <input type="file" id="photoCamInput" accept="image/*" capture="environment" style="display:none;" onchange="handlePhotoFiles(this.files)">
+              <button type="button" onclick="document.getElementById('photoFileInput').click()">📁 사진 선택 (다중)</button>
+              <button type="button" class="secondary" onclick="document.getElementById('photoCamInput').click()">📸 카메라 촬영</button>
+              <span id="photoCountLabel" style="font-size:12px; color:var(--muted); font-weight:700;">0장 첨부됨</span>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="accent" id="btnAnalyzeAllPhotos" onclick="analyzeAllPhotosWithVisionAI()">✨ 전체 사진 비전 AI 분석</button>
+              <button type="button" class="secondary" onclick="applyVulnerabilitiesToReport()">↳ 취약점을 조사서에 반영</button>
+            </div>
+          </div>
+
+          <div style="font-size:11.5px; color:var(--muted); margin-bottom:12px;">
+            ※ 업로드한 사진은 자동으로 가로 최대 1024px 경량 JPEG로 압축됩니다. <b>Firebase 저장 시 용량 제한을 피하려면 핵심 사진 4~6장 권장</b>합니다.
+          </div>
+
+          <div id="photoGrid" class="photo-grid"></div>
+        </div>
+
+        <!-- 탭 2: 조사서 본문 -->
+        <div id="pane-report" style="display:none;">
+          <div class="field">
+            <label>문서 제목</label>
+            <input type="text" id="repTitle" style="font-weight:800; color:var(--navy);">
+          </div>
+
+          <div id="diagramWrap" class="diagram-preview" style="display:none;">
+            <div style="font-size:12px; font-weight:700; color:#475569; margin-bottom:6px;">📷 현황판에서 연동된 단면도 / 캡처 이미지</div>
+            <img id="diagramImg" src="" alt="현황판 이미지">
+          </div>
+
+          <div id="reportSectionsContainer"></div>
+        </div>
+
+        <!-- 탭 3: 예방 취약점 · 안내문 -->
+        <div id="pane-prevention" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <div style="font-size:13px; color:#334155; font-weight:700;">
+              사건 기록 + 비전 AI가 사진에서 도출한 취약점을 바탕으로 <b>관리사무소·입주민·관계인용 1장 예방 안내문</b>을 생성합니다.
+            </div>
+            <button type="button" class="accent" id="btnGenPrevention" onclick="generatePreventionNotice()">🛡️ 예방 안내문 AI 생성</button>
+          </div>
+
+          <div class="report-sec">
+            <label>도출된 핵심 취약점 요약 (직접 편집 가능)</label>
+            <textarea id="prevVulnSummary" style="min-height:86px;" placeholder="비전 AI 분석 결과가 자동 누적되며, 직접 추가·수정할 수 있습니다."></textarea>
+          </div>
+
+          <div class="report-sec">
+            <label>안내문 제목</label>
+            <input type="text" id="prevTitle" style="width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:10px; font-size:14px; font-weight:800;" placeholder="예: [안전 안내] 공동주택 화재 예방 및 방화문 관리 당부">
+          </div>
+
+          <div class="report-sec">
+            <label>안내문 본문 (관리사무소 게시판·배포용)</label>
+            <textarea id="prevBody" style="min-height:220px;" placeholder="[🛡️ 예방 안내문 AI 생성] 버튼을 누르거나 직접 작성하세요."></textarea>
+          </div>
+
+          <div style="display:flex; justify-content:flex-end; gap:8px;">
+            <button type="button" class="secondary" onclick="copyPreventionText()">📋 안내문 복사</button>
+            <button type="button" onclick="printPreventionSheet()">🖨️ 안내문 1장 인쇄 / PDF</button>
+          </div>
+        </div>
+
+        <!-- 공통 하단 내보내기 바 -->
+        <div class="export-bar">
+          <label style="display:flex; align-items:center; gap:5px; font-size:12.5px; font-weight:700; color:#475569; margin-right:auto; cursor:pointer;">
+            <input type="checkbox" id="chkSavePhotosToDb" checked style="width:15px; height:15px;"> 보관함 저장 시 사진·AI 소견 함께 저장
+          </label>
+          <button type="button" class="secondary" onclick="copyFormattedReport()">📋 조사서 서식 복사 (HWP)</button>
+          <button type="button" class="success" onclick="downloadDocxWithPhotos()">📥 사진 포함 워드(.docx)</button>
+          <button type="button" onclick="printFullReport()">🖨️ 전체 인쇄 / PDF</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+// ===== Firebase 이중 프로젝트 연결 =====
+const aptConfig = {
+  apiKey: "AIzaSyBaGmIgVoIzrQ1WRdn8BwrO0fPOECNl-mQ",
+  authDomain: "apartment-fire-board-bydy.firebaseapp.com",
+  databaseURL: "https://apartment-fire-board-bydy-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "apartment-fire-board-bydy",
+  storageBucket: "apartment-fire-board-bydy.firebasestorage.app",
+  messagingSenderId: "389632256658",
+  appId: "1:389632256658:web:3add30eae087876437d44b"
+};
+
+const trafficConfig = {
+  apiKey: "AIzaSyCZYW1_R1_rYa3_Ds83tfBD5AN7XVx7PHc",
+  authDomain: "traffic-accident-bydy.firebaseapp.com",
+  databaseURL: "https://traffic-accident-bydy-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "traffic-accident-bydy",
+  storageBucket: "traffic-accident-bydy.firebasestorage.app",
+  messagingSenderId: "768149389091",
+  appId: "1:768149389091:web:529a780f4115da1e7b9696"
+};
+
+const aptApp = firebase.apps.find(a => a.name === 'aptApp') || firebase.initializeApp(aptConfig, 'aptApp');
+const trafficApp = firebase.apps.find(a => a.name === 'trafficApp') || firebase.initializeApp(trafficConfig, 'trafficApp');
+
+const aptAuth = aptApp.auth();
+const aptDb = aptApp.database();
+const trafficAuth = trafficApp.auth();
+const trafficDb = trafficApp.database();
+
+// 상태 변수
+let currentMode = 'apt'; // 'apt' | 'traffic'
+let authReady = { apt: false, traffic: false };
+let archiveCache = { apt: [], traffic: [] };
+let activeCase = null; // { mode, id, detail }
+let attachedPhotos = []; // [{ id, dataUrl, width, height, title, description, vulnerability, analyzed }]
+
+const APT_SECTIONS = [
+  { key: 'sec1', label: 'Ⅰ. 화재발생 개요 & Ⅱ. 화재조사 개요' },
+  { key: 'sec2', label: 'Ⅲ. 화재건물(장소) 현황 & Ⅳ. 화재현장 일반사항' },
+  { key: 'sec3', label: 'Ⅴ. 초기상황 및 소방활동 사항' },
+  { key: 'sec4', label: 'Ⅵ. 발화지점 판정' },
+  { key: 'sec5', label: 'Ⅶ. 화재원인 검토 (6대 요인별)' },
+  { key: 'sec6', label: 'Ⅷ. 종합적 결론 (시사점 및 대책 포함)' }
+];
+
+const TRAFFIC_SECTIONS = [
+  { key: 'sec1', label: 'Ⅰ. 안전사고 개요 & Ⅱ. 사고조사 개요' },
+  { key: 'sec2', label: 'Ⅲ-1. 사고경위 및 발생원인' },
+  { key: 'sec3', label: 'Ⅲ-2. 주요 조치사항 (소방 · 유관기관)' },
+  { key: 'sec4', label: 'Ⅳ. 기타 사항 (대응평가 · 시사점 및 제언)' }
+];
+
+// ===== 유틸리티 =====
+function escapeHtml(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function showBanner(msg, isError = false) {
+  const el = document.getElementById('statusBanner');
+  el.textContent = msg;
+  el.style.display = 'block';
+  el.style.background = isError ? '#fef2f2' : '#eff6ff';
+  el.style.color = isError ? '#b91c1c' : '#1d4ed8';
+  el.style.borderColor = isError ? '#fca5a5' : '#bfdbfe';
+}
+function hideBanner() { document.getElementById('statusBanner').style.display = 'none'; }
+
+function nowStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+
+// ===== API 키 모달 =====
+function openApiKeyModal() {
+  document.getElementById('geminiApiKeyInput').value = localStorage.getItem('gemini_api_key') || '';
+  document.getElementById('apiKeyModal').style.display = 'flex';
+}
+function closeApiKeyModal() { document.getElementById('apiKeyModal').style.display = 'none'; }
+function saveApiKey() {
+  const val = document.getElementById('geminiApiKeyInput').value.trim();
+  if (!val) return alert('API 키를 입력해주세요.');
+  localStorage.setItem('gemini_api_key', val);
+  closeApiKeyModal();
+  alert('✅ Gemini API 키가 이 기기에 저장되었습니다.');
+}
+function getApiKeyOrWarn() {
+  const key = localStorage.getItem('gemini_api_key') || '';
+  if (!key) {
+    openApiKeyModal();
+    alert('먼저 Gemini API 키를 입력하고 저장해주세요.');
+    return null;
+  }
+  return key;
+}
+
+// ===== 인증 =====
+function updateAuthUI() {
+  const uApt = aptAuth.currentUser;
+  const uTr = trafficAuth.currentUser;
+  if (uApt || uTr) {
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('appRoot').style.display = 'block';
+    const badges = [];
+    if (uApt) badges.push('공동주택 ✓');
+    if (uTr) badges.push('교통사고 ✓');
+    const mail = (uApt && uApt.email) || (uTr && uTr.email) || '';
+    document.getElementById('userStatusText').textContent = `${mail} · 연결됨: ${badges.join(' / ')}`;
+    refreshArchiveList();
+  } else {
+    document.getElementById('loginScreen').style.display = 'flex';
+    document.getElementById('appRoot').style.display = 'none';
+  }
+}
+
+aptAuth.onAuthStateChanged(() => { authReady.apt = true; if (authReady.traffic) updateAuthUI(); });
+trafficAuth.onAuthStateChanged(() => { authReady.traffic = true; if (authReady.apt) updateAuthUI(); });
+
+async function isApprovedMember(db, user) {
+  if (!user) return false;
+  try {
+    const snap = await db.ref('users/' + user.uid).once('value');
+    const data = snap.val();
+    return Boolean(data && data.approved === true);
+  } catch (e) {
+    return false;
+  }
+}
+
+async function doLogin() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const pwd = document.getElementById('loginPwd').value;
+  const errEl = document.getElementById('loginError');
+  errEl.style.display = 'none';
+  if (!email || !pwd) {
+    errEl.textContent = '이메일과 비밀번호를 입력해주세요.';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  const btn = document.getElementById('btnDoLogin');
+  btn.disabled = true; btn.textContent = '연결 및 권한 확인 중...';
+
+  const results = await Promise.allSettled([
+    aptAuth.signInWithEmailAndPassword(email, pwd),
+    trafficAuth.signInWithEmailAndPassword(email, pwd)
+  ]);
+
+  let aptOk = false;
+  let trafficOk = false;
+  let blockedPending = false;
+
+  if (results[0].status === 'fulfilled') {
+    aptOk = await isApprovedMember(aptDb, aptAuth.currentUser);
+    if (!aptOk) { blockedPending = true; await aptAuth.signOut(); }
+  }
+  if (results[1].status === 'fulfilled') {
+    trafficOk = await isApprovedMember(trafficDb, trafficAuth.currentUser);
+    if (!trafficOk) { blockedPending = true; await trafficAuth.signOut(); }
+  }
+
+  btn.disabled = false; btn.textContent = '통합 로그인';
+
+  if (!aptOk && !trafficOk) {
+    errEl.textContent = blockedPending
+      ? '⏳ 관리자 승인 완료된 가입 대원만 이용할 수 있습니다.'
+      : '로그인에 실패했습니다. 이메일과 비밀번호를 확인해주세요.';
+    errEl.style.display = 'block';
+    return;
+  }
+  updateAuthUI();
+}
+
+async function doLogout() {
+  if (!confirm('로그아웃 하시겠습니까?')) return;
+  await Promise.allSettled([aptAuth.signOut(), trafficAuth.signOut()]);
+  activeCase = null;
+  attachedPhotos = [];
+  updateAuthUI();
+}
+
+// ===== 보관함 전환·조회 =====
+function switchMode(mode) {
+  currentMode = mode;
+  document.getElementById('tabApt').classList.toggle('active', mode === 'apt');
+  document.getElementById('tabTraffic').classList.toggle('active', mode === 'traffic');
+  renderArchiveList();
+  if (!archiveCache[mode].length) refreshArchiveList();
+}
+
+function switchWorkTab(tabName) {
+  document.querySelectorAll('.work-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tabName));
+  ['photos', 'report', 'prevention'].forEach(id => {
+    document.getElementById(`pane-${id}`).style.display = (id === tabName) ? 'block' : 'none';
+  });
+}
+
+async function refreshArchiveList() {
+  const listEl = document.getElementById('archiveList');
+  listEl.innerHTML = '<div class="empty-state" style="padding:30px 10px;">보관함을 불러오는 중...</div>';
+
+  const loadOne = async (mode) => {
+    const db = mode === 'apt' ? aptDb : trafficDb;
+    const path = mode === 'apt' ? 'apt_reports_index' : 'traffic_reports_index';
+    const user = mode === 'apt' ? aptAuth.currentUser : trafficAuth.currentUser;
+    if (!user) return [];
+    const snap = await db.ref(path).orderByChild('savedAt').once('value');
+    const raw = snap.val() || {};
+    return Object.values(raw).sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')));
+  };
+
+  try {
+    const [aptItems, trItems] = await Promise.all([
+      loadOne('apt').catch(() => []),
+      loadOne('traffic').catch(() => [])
+    ]);
+    archiveCache.apt = aptItems;
+    archiveCache.traffic = trItems;
+    renderArchiveList();
+  } catch (e) {
+    listEl.innerHTML = `<div class="empty-state" style="color:var(--red);">보관함 조회 실패<br><small>${escapeHtml(e.message)}</small></div>`;
+  }
+}
+
+function renderArchiveList() {
+  const listEl = document.getElementById('archiveList');
+  const q = (document.getElementById('archiveSearch').value || '').trim().toLowerCase();
+  const items = (archiveCache[currentMode] || []).filter(item => {
+    if (!q) return true;
+    const hay = `${item.title||''} ${item.bldgName||''} ${item.accidentName||''} ${item.plates||''} ${item.origins||''} ${item.authorRole||''} ${item.authorName||''}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  document.getElementById('archiveCountBadge').textContent = `${items.length}건`;
+
+  if (!items.length) {
+    const user = currentMode === 'apt' ? aptAuth.currentUser : trafficAuth.currentUser;
+    listEl.innerHTML = user
+      ? '<div class="empty-state" style="padding:34px 10px;">저장된 보고서가 없습니다.</div>'
+      : '<div class="empty-state" style="padding:34px 10px;">현재 계정으로 이 보관함에 로그인되지 않았습니다.</div>';
+    return;
+  }
+
+  listEl.innerHTML = items.map(item => {
+    const isSelected = activeCase && activeCase.mode === currentMode && activeCase.id === item.id;
+    const meta = currentMode === 'apt'
+      ? `신고: ${escapeHtml(item.dispatchTime||'-')} · 작성: ${escapeHtml(item.authorRole||'-')}`
+      : `신고: ${escapeHtml(item.dispatchTime||'-')} · 작성: ${escapeHtml(item.authorName||'-')}`;
+    const badges = currentMode === 'apt'
+      ? `<span class="badge warn">🔥 ${escapeHtml(item.origins||'미상')}</span><span class="badge">대피 ${item.totalEvacuated||0}명</span>`
+      : `<span class="badge info">🚗 ${item.totalVehicles||0}대/${item.totalPersons||0}명</span><span class="badge warn">중상 ${item.severeCount||0} · 경상 ${item.mildCount||0}</span>`;
+    const prevBadge = item.hasVisionPhotos ? `<span class="badge prev">📷 사진·AI 완료</span>` : '';
+
+    return `
+      <div class="archive-item ${isSelected ? 'active' : ''}" onclick="loadCaseDetail('${currentMode}','${item.id}')">
+        <div class="archive-item-title">${escapeHtml(item.title || item.bldgName || item.accidentName)}</div>
+        <div class="archive-item-meta">${meta}<br>저장: ${escapeHtml(item.savedAtStr || '')}</div>
+        <div class="badge-row">${badges}${prevBadge}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function loadCaseDetail(mode, reportId) {
+  const db = mode === 'apt' ? aptDb : trafficDb;
+  const path = mode === 'apt' ? 'apt_reports_detail' : 'traffic_reports_detail';
+
+  showBanner('사건 보고서 데이터를 불러오는 중...');
+  try {
+    const snap = await db.ref(`${path}/${reportId}`).once('value');
+    const detail = snap.val();
+    if (!detail) return alert('보고서 상세 데이터를 찾을 수 없습니다.');
+
+    activeCase = { mode, id: reportId, detail };
+    attachedPhotos = Array.isArray(detail.visionPhotos)
+      ? detail.visionPhotos.map(p => ({ ...p }))
+      : (detail.visionPhotos ? Object.values(detail.visionPhotos).map(p => ({ ...p })) : []);
+
+    document.getElementById('emptyWorkspace').style.display = 'none';
+    document.getElementById('activeWorkspace').style.display = 'block';
+
+    const typeBadge = document.getElementById('activeTypeBadge');
+    typeBadge.textContent = mode === 'apt' ? '🏢 공동주택 화재' : '🚗 교통사고 안전사고';
+    typeBadge.style.background = mode === 'apt' ? '#ffedd5' : '#dbeafe';
+    typeBadge.style.color = mode === 'apt' ? '#c2410c' : '#1d4ed8';
+
+    document.getElementById('activeSavedAt').textContent = `마지막 저장: ${detail.savedAtStr || '-'}`;
+    document.getElementById('activeCaseHeading').textContent = detail.title || (mode === 'apt' ? detail.stats?.bldg : detail.stats?.accidentName) || '제목 없음';
+    document.getElementById('repTitle').value = detail.title || '';
+
+    // 현황판 이미지 표시
+    const imgObj = mode === 'apt' ? detail.diagram : detail.boardImg;
+    const dWrap = document.getElementById('diagramWrap');
+    if (imgObj && imgObj.dataUrl) {
+      document.getElementById('diagramImg').src = imgObj.dataUrl;
+      dWrap.style.display = 'block';
+    } else {
+      dWrap.style.display = 'none';
+    }
+
+    // 보고서 섹션 렌더링
+    const defs = mode === 'apt' ? APT_SECTIONS : TRAFFIC_SECTIONS;
+    const secData = detail.sections || {};
+    document.getElementById('reportSectionsContainer').innerHTML = defs.map(d => `
+      <div class="report-sec">
+        <label>${d.label}</label>
+        <textarea id="rep_${d.key}">${escapeHtml(secData[d.key] || '')}</textarea>
+      </div>
+    `).join('');
+
+    // 예방 안내문 데이터 복원
+    const prev = detail.prevention || {};
+    document.getElementById('prevVulnSummary').value = prev.vulnSummary || '';
+    document.getElementById('prevTitle').value = prev.title || '';
+    document.getElementById('prevBody').value = prev.body || '';
+
+    renderPhotoGrid();
+    renderArchiveList();
+    hideBanner();
+  } catch (e) {
+    showBanner(`불러오기 실패: ${e.message}`, true);
+  }
+}
+
+// ===== 사진 첨부 & 자동 압축 =====
+function compressFileToJpeg(file, maxWidth = 1024, quality = 0.78) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        let w = img.width, h = img.height;
+        if (w > maxWidth) {
+          h = Math.round(h * (maxWidth / w));
+          w = maxWidth;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve({ dataUrl: canvas.toDataURL('image/jpeg', quality), width: w, height: h });
+      };
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handlePhotoFiles(fileList) {
+  if (!activeCase) return alert('먼저 좌측에서 사건을 선택해주세요.');
+  const files = Array.from(fileList || []).filter(f => f.type.startsWith('image/'));
+  if (!files.length) return;
+
+  showBanner(`📷 사진 ${files.length}장을 권장 규격(1024px)으로 최적화 중...`);
+  for (const file of files) {
+    try {
+      const compressed = await compressFileToJpeg(file, 1024, 0.78);
+      attachedPhotos.push({
+        id: `ph_${Date.now()}_${Math.random().toString(36).slice(2,6)}`,
+        dataUrl: compressed.dataUrl,
+        width: compressed.width,
+        height: compressed.height,
+        title: '',
+        description: '',
+        vulnerability: '',
+        analyzed: false
+      });
+    } catch (e) {
+      console.error('이미지 압축 실패:', e);
+    }
+  }
+  document.getElementById('photoFileInput').value = '';
+  document.getElementById('photoCamInput').value = '';
+  renderPhotoGrid();
+  hideBanner();
+}
+
+function renderPhotoGrid() {
+  document.getElementById('photoCountLabel').textContent = `${attachedPhotos.length}장 첨부됨`;
+  const grid = document.getElementById('photoGrid');
+  if (!attachedPhotos.length) {
+    grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1; padding:36px 10px; border:1px dashed #cbd5e1; border-radius:12px;">아직 첨부된 현장 사진이 없습니다.<br><span style="font-size:12px;">상단 [📁 사진 선택] 또는 [📸 카메라 촬영]으로 사진을 추가하세요.</span></div>';
+    return;
+  }
+
+  grid.innerHTML = attachedPhotos.map((p, idx) => `
+    <div class="photo-card">
+      <div class="photo-img-wrap">
+        <img src="${p.dataUrl}" alt="사진 ${idx+1}">
+        <span class="photo-num-badge">사진 ${idx+1}${p.analyzed ? ' · AI완료' : ''}</span>
+        <button type="button" class="photo-del-btn" onclick="removePhoto(${idx})">삭제</button>
+      </div>
+      <div class="photo-body">
+        <label>사진 제목</label>
+        <input type="text" value="${escapeHtml(p.title)}" placeholder="예: 주방 후드 상부 V패턴 연소흔" oninput="attachedPhotos[${idx}].title=this.value">
+        <label>1차 감식·현장 소견 (붙임 사진 설명)</label>
+        <textarea rows="3" placeholder="예: 상부 방향으로 역삼각형 탄화 흔적 확인" oninput="attachedPhotos[${idx}].description=this.value">${escapeHtml(p.description)}</textarea>
+        <div class="vuln-box">
+          <label>🛡️ 예방·피난 취약점 (재발방지 포인트)</label>
+          <textarea rows="2" placeholder="AI 분석 시 방화문·적치물·배선·도로 안전 취약점이 표시됩니다." oninput="attachedPhotos[${idx}].vulnerability=this.value">${escapeHtml(p.vulnerability)}</textarea>
+        </div>
+        <button type="button" class="small accent" id="btnAnaPhoto_${idx}" onclick="analyzeSinglePhoto(${idx})">✨ 이 사진 비전 AI 분석</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function removePhoto(idx) {
+  attachedPhotos.splice(idx, 1);
+  renderPhotoGrid();
+}
+
+// ===== Gemini 공용 호출 (폴백 포함) =====
+async function callGeminiJsonWithFallback(apiKey, parts) {
+  const models = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite'];
+  let lastErr = null;
+
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i];
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: { responseMimeType: 'application/json' }
+        })
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        const msg = errData.error?.message || `HTTP ${res.status}`;
+        if ((res.status === 503 || res.status === 429 || res.status === 500) && i < models.length - 1) {
+          await new Promise(r => setTimeout(r, 700));
+          continue;
+        }
+        throw new Error(msg);
+      }
+      const data = await res.json();
+      const raw = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!raw) throw new Error('AI 응답이 비어 있습니다.');
+      return JSON.parse(raw);
+    } catch (e) {
+      lastErr = e;
+      if (i < models.length - 1 && /503|429|high demand|overloaded|unavailable/i.test(e.message)) {
+        await new Promise(r => setTimeout(r, 700));
+        continue;
+      }
+      throw e;
+    }
+  }
+  throw lastErr || new Error('AI 요청 실패');
+}
+
+// ===== 비전 AI 사진 분석 =====
+async function analyzeSinglePhoto(idx, silent = false) {
+  const apiKey = getApiKeyOrWarn();
+  if (!apiKey) return;
+  const p = attachedPhotos[idx];
+  if (!p) return;
+
+  const btn = document.getElementById(`btnAnaPhoto_${idx}`);
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ 분석 중...'; }
+
+  const isApt = activeCase.mode === 'apt';
+  const prompt = isApt
+    ? `당신은 서울소방재난본부 화재조사관입니다. 첨부된 화재 현장 사진을 분석해 아래 JSON만 반환하세요.
+규칙:
+- 사진에서 확인되는 사실만 객관적 개조식("~확인됨", "~관찰됨")으로 작성하고, 보이지 않는 내용은 단정하지 마세요.
+- title: 사진 대지용 간결한 제목 (15자 내외)
+- description: 연소 패턴(V패턴, 탄화, 그을음, 용융흔 등), 피해 부위, 주변 상태에 대한 1차 감식 소견 (2~3문장)
+- vulnerability: 확산·피난·발화 예방 관점의 취약점(방화문 개방, 적치물, 노후 배선, 가연물 밀집 등). 사진상 뚜렷한 취약점이 없으면 "특이 취약점 미관찰 (추가 현장 확인 필요)"로 기재.
+
+출력 JSON: {"title":"...","description":"...","vulnerability":"..."}`
+    : `당신은 서울소방재난본부 재난조사팀(교통사고 안전사고조사) 조사관입니다. 첨부된 교통사고 현장 사진을 분석해 아래 JSON만 반환하세요.
+규칙:
+- 사진에서 확인되는 사실만 객관적 개조식("~확인됨", "~파손됨")으로 작성하고, 보이지 않는 내용은 단정하지 마세요.
+- title: 사진 대지용 간결한 제목 (15자 내외)
+- description: 차량·도로시설물 파손 위치/정도, 유류·잔해물, 안전조치 상태에 대한 1차 소견 (2~3문장)
+- vulnerability: 재발방지·예방 관점의 도로·시설·차량 취약점(충격흡수대, 시인성, 가드레일, 노면 상태, 안전표지 등). 뚜렷한 취약점이 없으면 "특이 취약점 미관찰 (추가 현장 확인 필요)"로 기재.
+
+출력 JSON: {"title":"...","description":"...","vulnerability":"..."}`;
+
+  const base64 = p.dataUrl.split(',')[1];
+  try {
+    const parsed = await callGeminiJsonWithFallback(apiKey, [
+      { text: prompt },
+      { inlineData: { mimeType: 'image/jpeg', data: base64 } }
+    ]);
+    p.title = parsed.title || p.title;
+    p.description = parsed.description || p.description;
+    p.vulnerability = parsed.vulnerability || p.vulnerability;
+    p.analyzed = true;
+    renderPhotoGrid();
+    syncVulnSummaryFromPhotos();
+    if (!silent) showBanner(`✅ 사진 ${idx+1} 비전 AI 분석 완료!`);
+  } catch (e) {
+    if (!silent) showBanner(`❌ 사진 ${idx+1} 분석 실패: ${e.message}`, true);
+    if (btn) { btn.disabled = false; btn.textContent = '✨ 이 사진 비전 AI 분석'; }
+    throw e;
+  }
+}
+
+async function analyzeAllPhotosWithVisionAI() {
+  if (!attachedPhotos.length) return alert('먼저 사진을 첨부해주세요.');
+  const apiKey = getApiKeyOrWarn();
+  if (!apiKey) return;
+
+  const btn = document.getElementById('btnAnalyzeAllPhotos');
+  btn.disabled = true;
+  let ok = 0;
+  for (let i = 0; i < attachedPhotos.length; i++) {
+    showBanner(`✨ 비전 AI가 사진 분석 중... (${i+1}/${attachedPhotos.length})`);
+    try {
+      await analyzeSinglePhoto(i, true);
+      ok++;
+    } catch (e) {
+      showBanner(`⚠️ 사진 ${i+1} 분석 실패 (${e.message}) — 다음 사진으로 진행`, true);
+      await new Promise(r => setTimeout(r, 800));
+    }
+  }
+  btn.disabled = false;
+  showBanner(`✅ 전체 ${attachedPhotos.length}장 중 ${ok}장 분석 완료! [예방 취약점 · 안내문] 탭에서 결과를 확인하세요.`);
+}
+
+function syncVulnSummaryFromPhotos() {
+  const lines = attachedPhotos
+    .map((p, i) => p.vulnerability ? `- [사진 ${i+1}${p.title ? ' · ' + p.title : ''}] ${p.vulnerability}` : '')
+    .filter(Boolean);
+  if (lines.length) {
+    document.getElementById('prevVulnSummary').value = lines.join('\n');
+  }
+}
+
+function applyVulnerabilitiesToReport() {
+  if (!activeCase) return;
+  const vulnText = (document.getElementById('prevVulnSummary').value || '').trim();
+  if (!vulnText) return alert('먼저 비전 AI로 사진을 분석하거나 취약점을 입력해주세요.');
+
+  const targetKey = activeCase.mode === 'apt' ? 'sec6' : 'sec4';
+  const el = document.getElementById(`rep_${targetKey}`);
+  if (!el) return;
+
+  const header = '\n\n[비전 AI 현장 사진 기반 예방·재발방지 취약점]\n';
+  if (!el.value.includes('[비전 AI 현장 사진 기반 예방·재발방지 취약점]')) {
+    el.value = (el.value.trim() + header + vulnText).trim();
+  } else {
+    el.value = el.value.split('[비전 AI 현장 사진 기반 예방·재발방지 취약점]')[0].trim() + header + vulnText;
+  }
+  switchWorkTab('report');
+  showBanner('✅ 예방 취약점을 조사서 결론(시사점·대책) 영역에 반영했습니다.');
+}
+
+// ===== 맞춤형 예방 안내문 AI 생성 =====
+async function generatePreventionNotice() {
+  if (!activeCase) return;
+  const apiKey = getApiKeyOrWarn();
+  if (!apiKey) return;
+
+  const btn = document.getElementById('btnGenPrevention');
+  btn.disabled = true; btn.textContent = '⏳ 안내문 생성 중...';
+  showBanner('🛡️ 사건 데이터와 사진 취약점을 바탕으로 맞춤형 예방 안내문을 작성 중입니다...');
+
+  const modeLabel = activeCase.mode === 'apt' ? '공동주택 화재' : '교통사고 안전사고';
+  const vuln = document.getElementById('prevVulnSummary').value.trim();
+  const titleVal = document.getElementById('repTitle').value.trim();
+  const reportSnippet = (activeCase.mode === 'apt' ? ['sec1','sec4','sec6'] : ['sec1','sec2','sec4'])
+    .map(k => document.getElementById(`rep_${k}`)?.value || '').join('\n').slice(0, 2200);
+
+  const prompt = `당신은 서울소방재난본부 예방·재난조사 담당자입니다.
+아래 ${modeLabel} 조사 내용과 비전 AI가 사진에서 도출한 취약점을 바탕으로, 관리사무소·입주민·관계인에게 바로 배포할 수 있는 **1장짜리 실용 예방 안내문**을 JSON으로 작성하세요.
+
+[사건 제목] ${titleVal}
+[조사서 주요 내용]
+${reportSnippet}
+
+[사진 기반 예방 취약점]
+${vuln || '별도 기재 없음'}
+
+[작성 원칙]
+- 피해자 개인정보나 특정 세대/차량번호는 절대 노출하지 말고 일반화하세요.
+- 공문서보다 쉽고 명확한 안내문 어조로, 핵심 주의사항 4~5가지와 실천 체크리스트, 비상 시 대처요령을 포함하세요.
+- 출력 JSON: {"title":"안내문 제목","body":"안내문 본문(줄바꿈 포함)"}`;
+
+  try {
+    const parsed = await callGeminiJsonWithFallback(apiKey, [{ text: prompt }]);
+    document.getElementById('prevTitle').value = parsed.title || `[안전 안내] ${modeLabel} 예방 수칙`;
+    document.getElementById('prevBody').value = parsed.body || '';
+    showBanner('✅ 예방 안내문 초안 생성 완료! 문구를 다듬은 뒤 인쇄/PDF로 배포하세요.');
+  } catch (e) {
+    showBanner(`❌ 안내문 생성 실패: ${e.message}`, true);
+  } finally {
+    btn.disabled = false; btn.textContent = '🛡️ 예방 안내문 AI 생성';
+  }
+}
+
+function copyPreventionText() {
+  const txt = `${document.getElementById('prevTitle').value.trim()}\n\n${document.getElementById('prevBody').value.trim()}`;
+  navigator.clipboard.writeText(txt).then(() => alert('✅ 예방 안내문 내용이 복사되었습니다.'));
+}
+
+function printPreventionSheet() {
+  const title = document.getElementById('prevTitle').value.trim() || '소방 안전 예방 안내문';
+  const body = escapeHtml(document.getElementById('prevBody').value.trim()).replace(/\n/g, '<br>');
+  const w = window.open('', '_blank', 'width=850,height=950');
+  if (!w) return alert('팝업 차단을 해제해주세요.');
+  w.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>${escapeHtml(title)}</title>
+  <style>@page{size:A4;margin:16mm;} body{font-family:"Malgun Gothic",sans-serif;color:#0f172a;line-height:1.7;}
+  .sheet{border:3px solid #1e293b;border-radius:12px;padding:26px;} h1{margin:0 0 12px;font-size:22px;color:#1e293b;border-bottom:3px solid #ea580c;padding-bottom:10px;}
+  .footer{margin-top:24px;padding-top:10px;border-top:1px solid #cbd5e1;font-size:12px;color:#475569;text-align:right;}</style>
+  </head><body><div class="sheet"><h1>${escapeHtml(title)}</h1><div>${body}</div>
+  <div class="footer">배포일: ${nowStr()} · 서울소방 현장 재난조사·예방 안내</div></div>
+  <script>window.onload=()=>setTimeout(()=>window.print(),250);<\/script></body></html>`);
+  w.document.close();
+}
+
+// ===== 보관함 덮어쓰기 저장 =====
+async function saveCaseBackToArchive() {
+  if (!activeCase) return;
+  const { mode, id, detail } = activeCase;
+  const db = mode === 'apt' ? aptDb : trafficDb;
+  const idxPath = mode === 'apt' ? 'apt_reports_index' : 'traffic_reports_index';
+  const detPath = mode === 'apt' ? 'apt_reports_detail' : 'traffic_reports_detail';
+
+  const btn = document.getElementById('btnSaveArchive');
+  btn.disabled = true; btn.textContent = '⏳ 저장 중...';
+
+  try {
+    const defs = mode === 'apt' ? APT_SECTIONS : TRAFFIC_SECTIONS;
+    const sections = {};
+    defs.forEach(d => { sections[d.key] = document.getElementById(`rep_${d.key}`)?.value || ''; });
+
+    const newTitle = document.getElementById('repTitle').value.trim() || detail.title || '';
+    const savePhotos = document.getElementById('chkSavePhotosToDb').checked;
+    const updatedDetail = {
+      ...detail,
+      title: newTitle,
+      sections,
+      savedAt: new Date().toISOString(),
+      savedAtStr: nowStr(),
+      prevention: {
+        vulnSummary: document.getElementById('prevVulnSummary').value.trim(),
+        title: document.getElementById('prevTitle').value.trim(),
+        body: document.getElementById('prevBody').value.trim()
+      }
+    };
+    if (savePhotos) {
+      updatedDetail.visionPhotos = attachedPhotos;
+    }
+
+    await Promise.all([
+      db.ref(`${detPath}/${id}`).set(updatedDetail),
+      db.ref(`${idxPath}/${id}`).update({
+        title: newTitle,
+        savedAt: updatedDetail.savedAt,
+        savedAtStr: updatedDetail.savedAtStr,
+        hasVisionPhotos: savePhotos && attachedPhotos.length > 0
+      })
+    ]);
+
+    activeCase.detail = updatedDetail;
+    document.getElementById('activeCaseHeading').textContent = newTitle;
+    document.getElementById('activeSavedAt').textContent = `마지막 저장: ${updatedDetail.savedAtStr}`;
+    showBanner('✅ 변경 내용과 사진·예방 안내문이 Firebase 보관함에 저장되었습니다.');
+    refreshArchiveList();
+  } catch (e) {
+    showBanner(`❌ 저장 실패: ${e.message} (사진이 너무 많으면 개수를 줄여보세요)`, true);
+  } finally {
+    btn.disabled = false; btn.textContent = '☁️ 보관함 덮어쓰기 저장';
+  }
+}
+
+// ===== 보고서 HTML 조립 · 복사 · 인쇄 · .docx =====
+function buildFullReportHtml(withImages = true) {
+  const mode = activeCase.mode;
+  const defs = mode === 'apt' ? APT_SECTIONS : TRAFFIC_SECTIONS;
+  const title = document.getElementById('repTitle').value.trim() || '조사서';
+  const nl2br = t => escapeHtml(t).replace(/\n/g, '<br>');
+
+  const secHtml = defs.map(d => `
+    <h3 style="font-size:14px;color:#1e293b;background:#f1f5f9;border-left:4px solid #1e293b;padding:5px 8px;margin:14px 0 8px;">${d.label}</h3>
+    <div style="font-size:13px;line-height:1.6;">${nl2br(document.getElementById(`rep_${d.key}`)?.value || '')}</div>
+  `).join('');
+
+  const imgObj = mode === 'apt' ? activeCase.detail.diagram : activeCase.detail.boardImg;
+  const diagHtml = (withImages && imgObj?.dataUrl)
+    ? `<div style="margin:14px 0;text-align:center;"><div style="font-size:12px;font-weight:bold;margin-bottom:6px;">[현황판 단면도/캡처]</div><img src="${imgObj.dataUrl}" style="max-width:100%;border:1px solid #cbd5e1;"></div>`
+    : '';
+
+  const photosHtml = (withImages && attachedPhotos.length)
+    ? `<div style="page-break-before:always;margin-top:20px;">
+         <h3 style="font-size:15px;border-bottom:2px solid #1e293b;padding-bottom:4px;">붙임. 현장 사진 (비전 AI 1차 소견 포함)</h3>
+         ${attachedPhotos.map((p, i) => `
+           <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:14px;">
+             <tr><td colspan="2" style="border:1px solid #94a3b8;text-align:center;padding:8px;"><img src="${p.dataUrl}" style="max-width:100%;max-height:260px;"></td></tr>
+             <tr style="background:#e2e8f0;"><th style="border:1px solid #94a3b8;padding:6px;width:18%;">사진 ${i+1}</th><td style="border:1px solid #94a3b8;padding:6px;background:#fff;font-weight:bold;">${escapeHtml(p.title || '[제목 확인 필요]')}</td></tr>
+             <tr><td colspan="2" style="border:1px solid #94a3b8;padding:8px;">○ 소견: ${escapeHtml(p.description || '[확인 필요]')}${p.vulnerability ? `<br>○ 예방 취약점: ${escapeHtml(p.vulnerability)}` : ''}</td></tr>
+           </table>
+         `).join('')}
+       </div>`
+    : '';
+
+  return `<div style="font-family:'Malgun Gothic',sans-serif;color:#0f172a;">
+    <h2 style="text-align:center;font-size:20px;border-bottom:2.5px solid #1e293b;padding-bottom:8px;">${escapeHtml(title)}</h2>
+    <div style="text-align:right;font-size:11.5px;color:#475569;margin-bottom:12px;">출력일시: ${nowStr()}</div>
+    ${secHtml}${diagHtml}${photosHtml}
+  </div>`;
+}
+
+async function copyFormattedReport() {
+  if (!activeCase) return;
+  const html = buildFullReportHtml(false);
+  const defs = activeCase.mode === 'apt' ? APT_SECTIONS : TRAFFIC_SECTIONS;
+  const plain = document.getElementById('repTitle').value.trim() + '\n\n' +
+    defs.map(d => `[${d.label}]\n${document.getElementById(`rep_${d.key}`)?.value || ''}`).join('\n\n');
+  try {
+    if (navigator.clipboard && window.ClipboardItem) {
+      await navigator.clipboard.write([new ClipboardItem({
+        'text/html': new Blob([html], { type: 'text/html' }),
+        'text/plain': new Blob([plain], { type: 'text/plain' })
+      })]);
+      alert('✅ 서식과 내용이 복사되었습니다. 한글(HWP)에 Ctrl+V로 붙여넣으세요.');
+      return;
+    }
+  } catch (e) {}
+  navigator.clipboard.writeText(plain).then(() => alert('✅ 텍스트가 복사되었습니다.'));
+}
+
+function printFullReport() {
+  if (!activeCase) return;
+  const w = window.open('', '_blank', 'width=900,height=1000');
+  if (!w) return alert('팝업 차단을 해제해주세요.');
+  w.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>조사서 인쇄</title>
+  <style>@page{size:A4;margin:15mm;} body{margin:0;padding:12px;}</style></head>
+  <body>${buildFullReportHtml(true)}<script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>`);
+  w.document.close();
+}
+
+function dataUrlToUint8Array(dataUrl) {
+  const b64 = dataUrl.split(',')[1];
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+async function downloadDocxWithPhotos() {
+  if (!activeCase || !window.docx) return alert('워드(.docx) 라이브러리를 불러오지 못했습니다.');
+  try {
+    const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, ImageRun, AlignmentType, WidthType, BorderStyle, ShadingType, PageBreak } = window.docx;
+    const title = document.getElementById('repTitle').value.trim() || '화재_안전사고조사서';
+    const defs = activeCase.mode === 'apt' ? APT_SECTIONS : TRAFFIC_SECTIONS;
+
+    const children = [
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 100 },
+        border: { bottom: { color: '1E293B', space: 6, style: BorderStyle.SINGLE, size: 14 } },
+        children: [new TextRun({ text: title, font: '맑은 고딕', size: 30, bold: true })]
+      }),
+      new Paragraph({
+        alignment: AlignmentType.RIGHT,
+        spacing: { after: 140 },
+        children: [new TextRun({ text: `출력일시: ${nowStr()} (통합 스튜디오)`, font: '맑은 고딕', size: 18, color: '475569' })]
+      })
+    ];
+
+    defs.forEach(d => {
+      children.push(new Paragraph({
+        spacing: { before: 220, after: 80 },
+        shading: { type: ShadingType.CLEAR, fill: 'F1F5F9' },
+        border: { left: { color: '1E293B', space: 6, style: BorderStyle.SINGLE, size: 18 } },
+        children: [new TextRun({ text: d.label, font: '맑은 고딕', size: 22, bold: true, color: '1E293B' })]
+      }));
+      const txt = document.getElementById(`rep_${d.key}`)?.value || '';
+      txt.split('\n').forEach(line => {
+        children.push(new Paragraph({ spacing: { after: 65 }, children: [new TextRun({ text: line, font: '맑은 고딕', size: 19 })] }));
+      });
+    });
+
+    // 현황판 단면도/캡처
+    const imgObj = activeCase.mode === 'apt' ? activeCase.detail.diagram : activeCase.detail.boardImg;
+    if (imgObj?.dataUrl) {
+      let iw = 540, ih = Math.round(iw * (imgObj.height / imgObj.width));
+      if (ih > 520) { ih = 520; iw = Math.round(ih * (imgObj.width / imgObj.height)); }
+      children.push(
+        new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 180, after: 60 }, children: [new TextRun({ text: '[현황판 단면도 / 캡처]', font: '맑은 고딕', size: 20, bold: true })] }),
+        new Paragraph({ alignment: AlignmentType.CENTER, children: [new ImageRun({ data: dataUrlToUint8Array(imgObj.dataUrl), transformation: { width: iw, height: ih } })] })
+      );
+    }
+
+    // 붙임 현장 사진 대지
+    if (attachedPhotos.length) {
+      children.push(new Paragraph({ children: [new PageBreak()] }));
+      children.push(new Paragraph({
+        spacing: { after: 140 },
+        border: { bottom: { color: '1E293B', space: 4, style: BorderStyle.SINGLE, size: 12 } },
+        children: [new TextRun({ text: '붙임. 현장 사진 (비전 AI 1차 소견 포함)', font: '맑은 고딕', size: 24, bold: true })]
+      }));
+
+      attachedPhotos.forEach((p, idx) => {
+        let pw = 460, ph = Math.round(pw * (p.height / p.width));
+        if (ph > 300) { ph = 300; pw = Math.round(ph * (p.width / p.height)); }
+        children.push(new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          rows: [
+            new TableRow({ children: [new TableCell({
+              columnSpan: 2, width: { size: 100, type: WidthType.PERCENTAGE },
+              margins: { top: 80, bottom: 80, left: 80, right: 80 },
+              children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new ImageRun({ data: dataUrlToUint8Array(p.dataUrl), transformation: { width: pw, height: ph } })] })]
+            })] }),
+            new TableRow({ children: [
+              new TableCell({ width: { size: 18, type: WidthType.PERCENTAGE }, shading: { type: ShadingType.CLEAR, fill: 'E2E8F0' }, margins: { top: 60, bottom: 60, left: 80, right: 80 }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: `사진 ${idx+1}`, font: '맑은 고딕', size: 19, bold: true })] })] }),
+              new TableCell({ width: { size: 82, type: WidthType.PERCENTAGE }, margins: { top: 60, bottom: 60, left: 80, right: 80 }, children: [new Paragraph({ children: [new TextRun({ text: p.title || '[제목 확인 필요]', font: '맑은 고딕', size: 19, bold: true })] })] })
+            ] }),
+            new TableRow({ children: [new TableCell({
+              columnSpan: 2, width: { size: 100, type: WidthType.PERCENTAGE },
+              margins: { top: 70, bottom: 70, left: 80, right: 80 },
+              children: [
+                new Paragraph({ children: [new TextRun({ text: `○ 소견: ${p.description || '[확인 필요]'}`, font: '맑은 고딕', size: 18 })] }),
+                ...(p.vulnerability ? [new Paragraph({ spacing: { before: 40 }, children: [new TextRun({ text: `○ 예방 취약점: ${p.vulnerability}`, font: '맑은 고딕', size: 18, color: '5B21B6' })] })] : [])
+              ]
+            })] })
+          ]
+        }));
+        children.push(new Paragraph({ spacing: { after: 140 }, children: [] }));
+      });
+    }
+
+    const doc = new Document({ sections: [{ properties: { page: { margin: { top: 800, right: 800, bottom: 800, left: 800 } } }, children }] });
+    const blob = await Packer.toBlob(doc);
+    const safeName = title.replace(/[\\/:*?"<>|]/g, '').slice(0, 28) || '조사서';
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `${safeName}_사진포함.docx`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+  } catch (e) {
+    alert(`❌ 워드 생성 실패: ${e.message}`);
+  }
+}
+</script>
+</body>
+</html>
