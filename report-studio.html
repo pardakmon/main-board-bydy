@@ -359,7 +359,7 @@
           </div>
 
           <div style="font-size:11.5px; color:var(--muted); margin-bottom:12px;">
-            ※ 업로드한 사진은 자동으로 가로 최대 1024px 경량 JPEG로 압축됩니다. <b>Firebase 저장 시 용량 제한을 피하려면 핵심 사진 4~6장 권장</b>합니다.
+            ※ 사진은 이 브라우저에서만 압축(최대 1024px)되어 <b>비전 AI 분석·워드(.docx)·PDF 출력</b>에 쓰입니다. 기본 저장 시에는 용량 절감을 위해 사진 파일 없이 <b>제목·AI 소견·취약점 텍스트만</b> 보관함에 저장됩니다.
           </div>
 
           <div id="photoGrid" class="photo-grid"></div>
@@ -413,7 +413,7 @@
         <!-- 공통 하단 내보내기 바 -->
         <div class="export-bar">
           <label style="display:flex; align-items:center; gap:5px; font-size:12.5px; font-weight:700; color:#475569; margin-right:auto; cursor:pointer;">
-            <input type="checkbox" id="chkSavePhotosToDb" checked style="width:15px; height:15px;"> 보관함 저장 시 사진·AI 소견 함께 저장
+            <input type="checkbox" id="chkSavePhotosToDb" style="width:15px; height:15px;"> 보관함 저장 시 사진 파일까지 함께 저장 (용량 주의 · 미체크 시 텍스트 소견만 저장)
           </label>
           <button type="button" class="secondary" onclick="copyFormattedReport()">📋 조사서 서식 복사 (HWP)</button>
           <button type="button" class="success" onclick="downloadDocxWithPhotos()">📥 사진 포함 워드(.docx)</button>
@@ -938,6 +938,7 @@ async function analyzeAllPhotosWithVisionAI() {
   btn.disabled = true;
   let ok = 0;
   for (let i = 0; i < attachedPhotos.length; i++) {
+    if (attachedPhotos[i].analyzed) { ok++; continue; } // 이미 분석 완료된 사진 건너뛰기
     showBanner(`✨ 비전 AI가 사진 분석 중... (${i+1}/${attachedPhotos.length})`);
     try {
       await analyzeSinglePhoto(i, true);
@@ -1074,8 +1075,17 @@ async function saveCaseBackToArchive() {
     };
     if (savePhotos) {
       updatedDetail.visionPhotos = attachedPhotos;
+    } else {
+      // 사진 이미지(dataUrl)는 빼고 제목·소견·취약점 텍스트만 가볍게 저장
+      updatedDetail.visionPhotoNotes = attachedPhotos.map((p, i) => ({
+        index: i + 1,
+        title: p.title || '',
+        description: p.description || '',
+        vulnerability: p.vulnerability || '',
+        analyzed: Boolean(p.analyzed)
+      }));
     }
-
+    
     await Promise.all([
       db.ref(`${detPath}/${id}`).set(updatedDetail),
       db.ref(`${idxPath}/${id}`).update({
