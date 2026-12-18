@@ -1363,7 +1363,32 @@ function getPinLabel(pinId) {
 function renderPhotoGrid() {
   document.getElementById('photoCountLabel').textContent = `${attachedPhotos.length}장 첨부됨`;
   const grid = document.getElementById('photoGrid');
-  if (!attachedPhotos.length) {
+if (!attachedPhotos.length) {
+    const rawNotes = activeCase?.detail?.visionPhotoNotes;
+    const savedNotes = Array.isArray(rawNotes) ? rawNotes : (rawNotes ? Object.values(rawNotes) : []);
+    if (savedNotes.length) {
+      grid.innerHTML = `
+        <div style="grid-column:1/-1; background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:10px 12px; font-size:12.5px; color:#1d4ed8; font-weight:700;">
+          📝 저장된 AI 사진 분석 기록 ${savedNotes.length}건이 있습니다. (용량 절감을 위해 원본 이미지 파일은 제외하고 텍스트만 보관됨)
+        </div>
+        ${savedNotes.map(n => `
+          <div class="photo-card">
+            <div class="photo-body">
+              <div style="font-weight:800; color:var(--navy); font-size:13px;">사진 ${n.index || ''}${n.location ? ' · ' + escapeHtml(n.location) : ''}</div>
+              <label>사진 제목</label>
+              <input type="text" value="${escapeHtml(n.title)}" readonly>
+              <label>1차 감식·현장 소견</label>
+              <textarea rows="3" readonly>${escapeHtml(n.description)}</textarea>
+              <div class="vuln-box">
+                <label>추가 확인 포인트 / 취약점</label>
+                <textarea rows="2" readonly>${escapeHtml(n.vulnerability)}</textarea>
+              </div>
+            </div>
+          </div>
+        `).join('')}
+      `;
+      return;
+    }
     grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1; padding:36px 10px; border:1px dashed #cbd5e1; border-radius:12px;">아직 첨부된 현장 사진이 없습니다.<br><span style="font-size:12px;">상단 [📁 사진 선택] 또는 [📸 카메라 촬영]으로 사진을 추가하세요.</span></div>';
     return;
   }
