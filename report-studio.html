@@ -752,6 +752,7 @@ async function doLogin() {
 
 async function doLogout() {
   if (!confirm('로그아웃 하시겠습니까?')) return;
+  releaseWitnessMic();
   await Promise.allSettled([aptAuth.signOut(), trafficAuth.signOut()]);
   activeCase = null;
   attachedPhotos = [];
@@ -1879,14 +1880,27 @@ async function generateFullFireReportDraft() {
       existingSecs[d.key] = document.getElementById(`rep_${d.key}`)?.value || '';
     });
 
-    const photoSummary = attachedPhotos.map((p, i) => ({
-      photoNo: i + 1,
-      location: getPinLabel(p.pinId) || '위치 미지정',
-      forensicType: (FORENSIC_TYPES[p.forensicType || 'general'] || FORENSIC_TYPES.general).label,
-      title: p.title || '',
-      finding: p.description || '',
-      note: p.vulnerability || ''
-    }));
+    const rawSavedNotes = activeCase?.detail?.visionPhotoNotes;
+    const savedNotes = Array.isArray(rawSavedNotes) ? rawSavedNotes : (rawSavedNotes ? Object.values(rawSavedNotes) : []);
+    const photoSummary = attachedPhotos.length
+      ? attachedPhotos.map((p, i) => ({
+          photoNo: i + 1,
+          photoRef: `사진 ${i + 1}`,
+          location: getPinLabel(p.pinId) || '위치 미지정',
+          forensicType: (FORENSIC_TYPES[p.forensicType || 'general'] || FORENSIC_TYPES.general).label,
+          title: p.title || '',
+          finding: p.description || '',
+          note: p.vulnerability || ''
+        }))
+      : savedNotes.map((n, i) => ({
+          photoNo: n.index || (i + 1),
+          photoRef: `사진 ${n.index || (i + 1)}`,
+          location: n.location || '위치 미지정',
+          forensicType: n.forensicLabel || '자동 / 일반 감식',
+          title: n.title || '',
+          finding: n.description || '',
+          note: n.vulnerability || ''
+        }));
 
     const spatialMemo = document.getElementById('spatialResultBox').style.display === 'block'
       ? {
