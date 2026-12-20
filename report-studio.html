@@ -264,8 +264,8 @@
 <!-- 로그인 화면 -->
 <div id="loginScreen">
   <div class="login-box">
-    <h2>🔬 조사·예방 통합 스튜디오</h2>
-    <div class="login-sub">공동주택 · 일반/공장 화재 (평면도 · 예방)<br>교통사고 안전사고조사서 (현장 사진 · 보고서 완성)</div>
+    <h2>🔬 화재·안전사고 통합 스튜디오</h2>
+    <div class="login-sub">공동주택 · 일반 화재 (평면도 · 예방)<br>교통사고 안전사고조사서 (현장 사진 · 보고서 완성)</div>
     <div class="field">
       <label>이메일 아이디 (기존 현황판 계정)</label>
       <input type="email" id="loginEmail" placeholder="team@seoul.go.kr">
@@ -323,11 +323,11 @@
       </div>
       <div class="mode-tabs">
         <button type="button" class="mode-tab active apt" id="tabApt" onclick="switchMode('apt')">🏢 공동주택</button>
-        <button type="button" class="mode-tab general" id="tabGeneral" onclick="switchMode('general')">🏭 일반·공장</button>
+        <button type="button" class="mode-tab general" id="tabGeneral" onclick="switchMode('general')">🔥 일반</button>
         <button type="button" class="mode-tab traffic" id="tabTraffic" onclick="switchMode('traffic')">🚗 교통사고</button>
       </div>
       <div id="newGeneralBtnWrap" style="display:none; margin-bottom:8px;">
-        <button type="button" class="teal" style="width:100%; padding:10px; font-size:13px;" onclick="createNewGeneralCase()">➕ 새 일반·공장 화재 사건 시작</button>
+        <button type="button" class="teal" style="width:100%; padding:10px; font-size:13px;" onclick="createNewGeneralCase()">➕ 새 일반 화재 사건 시작</button>
       </div>
       <div class="field" style="margin-bottom:6px;">
         <input type="text" id="archiveSearch" placeholder="제목, 대상물/장소, 번호, 작성자 검색..." oninput="renderArchiveList()" style="padding:9px 10px; font-size:13px;">
@@ -341,8 +341,8 @@
     <section class="panel" id="workspacePanel">
       <div id="emptyWorkspace" class="empty-state">
         좌측 보관함에서 사건을 선택하거나,<br>
-        <b>[🏭 일반·공장]</b> 탭에서 <b>[➕ 새 일반·공장 화재 사건 시작]</b>을 눌러 바로 작업을 시작하세요.<br>
-        <span style="font-size:12.5px; font-weight:500;">· <b>공동주택 · 일반·공장:</b> 평면도 구역 핀(①, ②, ③) + 현장 사진 비전 AI 공간 분석 + 예방 안내문<br>· <b>교통사고:</b> 현장 사진 파손·안전조치 AI 분석 + 안전사고조사서 완성</span>
+        <b>[🔥 일반]</b> 탭에서 <b>[➕ 새 일반 화재 사건 시작]</b>을 눌러 바로 작업을 시작하세요.<br>
+        <span style="font-size:12.5px; font-weight:500;">· <b>공동주택 · 일반:</b> 평면도 구역 핀(①, ②, ③) + 현장 사진 비전 AI 공간 분석 + 예방 안내문<br>· <b>교통사고:</b> 현장 사진 파손·안전조치 AI 분석 + 안전사고조사서 완성</span>
       </div>
 
       <div id="activeWorkspace" style="display:none;">
@@ -368,7 +368,7 @@
 
         <!-- 탭 1: 평면도 + 사진 · 비전 AI -->
         <div id="pane-photos">
-          <!-- 평면도 구역 매핑 패널 (공동주택 · 일반/공장 화재 전용) -->
+          <!-- 평면도 구역 매핑 패널 (공동주택 · 일반 화재 전용) -->
           <div id="floorplanPanel" class="floorplan-box">
             <div class="floorplan-head">
               <div>
@@ -566,7 +566,7 @@ let archiveCache = { apt: [], general: [], traffic: [] };
 let activeCase = null; // { mode, id, detail }
 let attachedPhotos = []; // [{ id, dataUrl, width, height, title, description, vulnerability, analyzed, pinId }]
 
-// 평면도 & 핀 상태 (공동주택 · 일반/공장 화재용)
+// 평면도 & 핀 상태 (공동주택 · 일반 화재용)
 let floorplanImg = null; // { dataUrl, width, height }
 let floorplanPins = []; // [{ id, num, xPct, yPct, zoneName, direction }]
 let selectedPinId = null;
@@ -794,7 +794,7 @@ function renderArchiveList() {
     if (!user) {
       listEl.innerHTML = '<div class="empty-state" style="padding:34px 10px;">현재 계정으로 이 보관함에 로그인되지 않았습니다.</div>';
     } else if (currentMode === 'general') {
-      listEl.innerHTML = '<div class="empty-state" style="padding:30px 10px;">저장된 일반·공장 화재 기록이 없습니다.<br><span style="font-size:12px;">위 [➕ 새 일반·공장 화재 사건 시작]을 눌러 시작하세요.</span></div>';
+      listEl.innerHTML = '<div class="empty-state" style="padding:30px 10px;">저장된 일반 화재 기록이 없습니다.<br><span style="font-size:12px;">위 [➕ 새 일반 화재 사건 시작]을 눌러 시작하세요.</span></div>';
     } else {
       listEl.innerHTML = '<div class="empty-state" style="padding:34px 10px;">저장된 보고서가 없습니다.</div>';
     }
@@ -810,7 +810,7 @@ function renderArchiveList() {
       badges = `<span class="badge warn">🔥 ${escapeHtml(item.origins||'미상')}</span><span class="badge">대피 ${item.totalEvacuated||0}명</span>${item.hasFloorplan ? '<span class="badge info">🗺️ 평면도</span>' : ''}`;
     } else if (currentMode === 'general') {
       meta = `작성: ${escapeHtml(item.authorName||'-')} · 구역 핀 ${item.pinCount||0}개`;
-      badges = `<span class="badge teal">🏭 일반·공장</span>${item.hasFloorplan ? '<span class="badge info">🗺️ 평면도</span>' : ''}`;
+      badges = `<span class="badge teal">🔥 일반</span>${item.hasFloorplan ? '<span class="badge info">🗺️ 평면도</span>' : ''}`;
     } else {
       meta = `신고: ${escapeHtml(item.dispatchTime||'-')} · 작성: ${escapeHtml(item.authorName||'-')}`;
       badges = `<span class="badge info">🚗 ${item.totalVehicles||0}대/${item.totalPersons||0}명</span><span class="badge warn">중상 ${item.severeCount||0} · 경상 ${item.mildCount||0}</span>`;
@@ -827,10 +827,10 @@ function renderArchiveList() {
   }).join('');
 }
 
-// ===== 새 일반·공장 화재 사건 생성 =====
+// ===== 새 일반 화재 사건 생성 =====
 function createNewGeneralCase() {
-  const defaultTitle = `일반·공장 화재 현장조사서 (${nowStr().slice(0, 10)})`;
-  const inputTitle = prompt('새 일반·공장 화재 사건 제목(대상물명)을 입력하세요:', defaultTitle);
+  const defaultTitle = `일반 화재 현장조사서 (${nowStr().slice(0, 10)})`;
+  const inputTitle = prompt('새 일반 화재 사건 제목(대상물명)을 입력하세요:', defaultTitle);
   if (inputTitle === null) return;
   const title = inputTitle.trim() || defaultTitle;
 
@@ -857,7 +857,7 @@ function createNewGeneralCase() {
 
   openCaseIntoWorkspace('general', newId, detail);
   switchWorkTab('photos');
-  showBanner('🏭 새 일반·공장 화재 사건을 열었습니다. 평면도를 올리거나 그린 뒤 구역 핀과 사진을 연결해 보세요.');
+  showBanner('🏭 새 일반 화재 사건을 열었습니다. 평면도를 올리거나 그린 뒤 구역 핀과 사진을 연결해 보세요.');
 }
 
 async function loadCaseDetail(mode, reportId) {
@@ -905,7 +905,7 @@ function openCaseIntoWorkspace(mode, reportId, detail) {
     document.getElementById('floorplanSubText').innerHTML = '세대 내부 또는 해당 층 평면도를 올리거나 그린 뒤, <b>거실·주방·현관·계단실 방화문 등에 핀(①, ②, ③)</b>을 찍고 사진을 연결하세요.';
     document.getElementById('drawerRoomName').placeholder = '예: 거실, 주방, 안방, 베란다, 현관, 계단실 방화문';
   } else if (mode === 'general') {
-    typeBadge.textContent = '🏭 일반·공장 화재';
+    typeBadge.textContent = '🔥 일반 화재';
     typeBadge.style.background = '#ccfbf1'; typeBadge.style.color = '#0f766e';
     document.getElementById('floorplanTitleText').textContent = '🗺️ 평면도 구역 핀 매핑 (발화지점 · 연소경로 공간 분석)';
     document.getElementById('floorplanSubText').innerHTML = '도면 이미지를 올리거나 간단히 그린 뒤, <b>도면 위를 클릭해 구역 핀(①, ②, ③)</b>을 찍고 사진을 연결하세요.';
@@ -1492,7 +1492,7 @@ async function analyzeSinglePhoto(idx, silent = false) {
   const locLine = locText ? `\n[촬영 위치 정보] ${locText}` : '';
   const focusHint = activeCase.mode === 'apt'
     ? '공동주택 특성(발화세대 내부 가전·배선·주방, 현관/계단실 방화문 개방 여부, 복도 적치물, 상층부 연기 확산)'
-    : '일반·공장/사업장 특성(방화구획 훼손, 작업장·창고 가연물 밀집, 분전반/노후 배선·기계 설비, 비상구 장애물)';
+    : '일반/사업장 특성(방화구획 훼손, 작업장·창고 가연물 밀집, 분전반/노후 배선·기계 설비, 비상구 장애물)';
 
   const prompt = !isTraffic
     ? `당신은 서울소방재난본부 화재조사관입니다. 첨부된 화재 현장 사진을 정밀 감식해 현장조사서 작성에 바로 쓸 수 있는 JSON만 반환하세요.${locLine}
@@ -1579,7 +1579,7 @@ async function analyzeSpatialWithFloorplan() {
       description: p.description || '',
       vulnerability: p.vulnerability || ''
     }));
-    const caseType = activeCase.mode === 'apt' ? '공동주택(아파트/빌라) 화재' : '일반·공장/사업장 화재';
+    const caseType = activeCase.mode === 'apt' ? '공동주택(아파트/빌라) 화재' : '일반/사업장 화재';
 
     const prompt = `당신은 서울소방재난본부 수석 화재조사관입니다.
 첨부된 [번호 핀(①, ②, ③...)이 표시된 현장 평면도]와 아래 [구역별 사진 1차 감식 소견]을 공간적으로 교차 분석하여, JSON으로 종합 소견을 작성하세요.
@@ -1701,7 +1701,7 @@ async function generatePreventionNotice() {
   const modeLabel = activeCase.mode === 'apt'
     ? '공동주택 화재'
     : activeCase.mode === 'general'
-      ? '일반·공장/사업장 화재'
+      ? '일반/사업장 화재'
       : '교통사고 안전사고';
   const vuln = document.getElementById('prevVulnSummary').value.trim();
   const titleVal = document.getElementById('repTitle').value.trim();
@@ -1775,7 +1775,7 @@ function printPreventionSheet() {
 async function generateFullFireReportDraft() {
   if (!activeCase) return;
   if (activeCase.mode === 'traffic') {
-    alert('이 버튼은 화재현장조사서(공동주택·일반/공장) 전용입니다.');
+    alert('이 버튼은 화재현장조사서(공동주택·일반) 전용입니다.');
     return;
   }
   const apiKey = getApiKeyOrWarn();
@@ -1810,7 +1810,7 @@ async function generateFullFireReportDraft() {
         }
       : null;
 
-    const caseType = activeCase.mode === 'apt' ? '공동주택 화재' : '일반·공장/사업장 화재';
+    const caseType = activeCase.mode === 'apt' ? '공동주택 화재' : '일반/사업장 화재';
     const prompt = `당신은 서울소방재난본부 수석 화재조사관입니다.
 아래 [사건 개요/기존 입력], [평면도 공간 분석], [현장 사진별 감식 소견]을 모두 종합해 공식 「화재현장조사서」 Ⅰ~Ⅷ 초안을 JSON으로 작성하세요.
 
