@@ -851,15 +851,56 @@ function renderArchiveList() {
       badges = `<span class="badge info">🚗 ${item.totalVehicles||0}대/${item.totalPersons||0}명</span><span class="badge warn">중상 ${item.severeCount||0} · 경상 ${item.mildCount||0}</span>`;
     }
     const prevBadge = item.hasVisionPhotos ? `<span class="badge prev">📷 사진·AI 완료</span>` : '';
+    const displayTitle = item.title || item.bldgName || item.accidentName || '제목 없음';
+    const delBtnHtml = currentMode === 'general'
+      ? `<button type="button" class="small danger" style="padding:3px 7px; font-size:11px; flex-shrink:0;" onclick="event.stopPropagation(); deleteGeneralCase('${item.id}')">삭제</button>`
+      : '';
 
     return `
       <div class="archive-item ${isSelected ? 'active' : ''}" onclick="loadCaseDetail('${currentMode}','${item.id}')">
-        <div class="archive-item-title">${escapeHtml(item.title || item.bldgName || item.accidentName)}</div>
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
+          <div class="archive-item-title" style="margin-bottom:4px;">${escapeHtml(displayTitle)}</div>
+          ${delBtnHtml}
+        </div>
         <div class="archive-item-meta">${meta}<br>저장: ${escapeHtml(item.savedAtStr || '')}</div>
         <div class="badge-row">${badges}${prevBadge}</div>
       </div>
     `;
   }).join('');
+}
+
+// ===== 일반 화재 보관함 기록 삭제 =====
+async function deleteGeneralCase(reportId) {
+  const user = aptAuth.currentUser;
+  if (!user) return alert('먼저 로그인해 주세요.');
+
+  const target = (archiveCache.general || []).find(item => item.id === reportId);
+  const titleText = target?.title || reportId;
+  if (!confirm(`"${titleText}" 기록을 보관함에서 영구 삭제할까요?\n삭제 후에는 복구할 수 없습니다.`)) return;
+
+  try {
+    await Promise.all([
+      aptDb.ref(`general_reports_index/${reportId}`).remove(),
+      aptDb.ref(`general_reports_detail/${reportId}`).remove()
+    ]);
+
+    archiveCache.general = (archiveCache.general || []).filter(item => item.id !== reportId);
+
+    if (activeCase && activeCase.mode === 'general' && activeCase.id === reportId) {
+      activeCase = null;
+      attachedPhotos = [];
+      floorplanImg = null;
+      floorplanPins = [];
+      selectedPinId = null;
+      document.getElementById('activeWorkspace').style.display = 'none';
+      document.getElementById('emptyWorkspace').style.display = 'block';
+    }
+
+    renderArchiveList();
+    showBanner(`🗑️ "${titleText}" 기록을 삭제했습니다.`);
+  } catch (e) {
+    showBanner(`❌ 삭제 실패: ${e.message}`, true);
+  }
 }
 
 // ===== 새 일반 화재 사건 생성 =====
