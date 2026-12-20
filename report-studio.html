@@ -1407,7 +1407,9 @@ async function handlePhotoFiles(fileList, pinId = null) {
         vulnerability: '',
         analyzed: false,
         pinId: pinId || '',
-        forensicType: 'general'
+        forensicType: 'general',
+        skipAi: false,
+        similarTo: null
       });
     } catch (e) {
       console.error('이미지 압축 실패:', e);
@@ -1415,6 +1417,7 @@ async function handlePhotoFiles(fileList, pinId = null) {
   }
   document.getElementById('photoFileInput').value = '';
   document.getElementById('photoCamInput').value = '';
+  await detectSimilarPhotos();
   renderFloorplanUI();
   renderPhotoGrid();
   hideBanner();
@@ -1485,10 +1488,14 @@ if (!attachedPhotos.length) {
       <div class="photo-card">
         <div class="photo-img-wrap">
           <img src="${p.dataUrl}" alt="사진 ${idx+1}">
-          <span class="photo-num-badge">사진 ${idx+1}${pinTag ? ' · 핀' + (floorplanPins.find(fp => fp.id === p.pinId)?.num || '') : ''}${p.analyzed ? ' · AI완료' : ''}</span>
+          <span class="photo-num-badge">사진 ${idx+1}${pinTag ? ' · 핀' + (floorplanPins.find(fp => fp.id === p.pinId)?.num || '') : ''}${p.analyzed ? ' · AI완료' : ''}${p.similarTo ? ` · ⚠️유사(${p.similarTo}번)` : ''}</span>
           <button type="button" class="photo-del-btn" onclick="removePhoto(${idx})">삭제</button>
         </div>
         <div class="photo-body">
+          <label style="display:flex; align-items:center; gap:6px; margin-bottom:2px; cursor:pointer; color:${p.skipAi ? '#b45309' : '#475569'}; font-weight:700;">
+            <input type="checkbox" style="width:14px; height:14px;" ${p.skipAi ? 'checked' : ''} onchange="attachedPhotos[${idx}].skipAi=this.checked; renderPhotoGrid();">
+            ${p.similarTo ? `AI 분석 제외 (사진 ${p.similarTo}와 유사 의심)` : 'AI 분석 제외 (보조 사진)'}
+          </label>
           ${pinSelectHtml}
           ${forensicSelectHtml}
           <label>사진 제목</label>
@@ -1506,8 +1513,51 @@ if (!attachedPhotos.length) {
   }).join('');
 }
 
-function removePhoto(idx) {
+// 브라우저 로컬 유사 사진 감지 (API 호출 0회)
+function getThumbSignature(dataUrl) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = 16; c.height = 16;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0, 16, 16);
+      const data = ctx.getImageData(0, 0, 16, 16).data;
+      const gray = [];
+      for (let i = 0; i < data.length; i += 4) {
+        gray.push(data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114);
+      }
+      resolve(gray);
+    };
+    img.onerror = () => resolve(null);
+    img.src = dataUrl;
+  });
+}
+
+async function detectSimilarPhotos(threshold = 18) {
+  const sigs = await Promise.all(attachedPhotos.map(p => p._sig ? Promise.resolve(p._sig) : getThumbSignature(p.dataUrl)));
+  attachedPhotos.forEach((p, i) => {
+    p._sig = sigs[i];
+    p.similarTo = null;
+    if (!sigs[i]) return;
+    for (let j = 0; j < i; j++) {
+      if (!sigs[j]) continue;
+      let diff = 0;
+      for (let k = 0; k < 256; k++) diff += Math.abs(sigs[i][k] - sigs[j][k]);
+      const avgDiff = diff / 256;
+      if (avgDiff <= threshold) {
+        p.similarTo = j + 1;
+        // 사용자가 직접 건드리지 않은 신규 유사 사진은 기본으로 AI 분석 제외 체크
+        if (!p.analyzed) p.skipAi = true;
+        break;
+      }
+    }
+  });
+}
+
+async function removePhoto(idx) {
   attachedPhotos.splice(idx, 1);
+  await detectSimilarPhotos();
   renderFloorplanUI();
   renderPhotoGrid();
 }
@@ -1769,7 +1819,9 @@ async function analyzeAllPhotosWithVisionAI() {
   const btn = document.getElementById('btnAnalyzeAllPhotos');
   btn.disabled = true;
   let ok = 0;
+  let skipped = 0;
   for (let i = 0; i < attachedPhotos.length; i++) {
+    if (attachedPhotos[i].skipAi) { skipped++; continue; }
     if (attachedPhotos[i].analyzed) { ok++; continue; }
     showBanner(`✨ 비전 AI가 사진 분석 중... (${i+1}/${attachedPhotos.length})`);
     try {
@@ -1784,7 +1836,7 @@ async function analyzeAllPhotosWithVisionAI() {
   const nextHint = activeCase.mode === 'traffic'
     ? '조사서 본문 편집이나 [📥 사진 포함 안전사고조사서(.docx)]로 출력하세요.'
     : '평면도가 있다면 [🧠 평면도 기반 공간 종합 분석]을 눌러보세요.';
-  showBanner(`✅ 전체 ${attachedPhotos.length}장 중 ${ok}장 분석 완료! ${nextHint}`);
+  showBanner(`✅ 분석 ${ok}장 완료${skipped ? ` · 중복/보조 제외 ${skipped}장` : ''}! ${nextHint}`);
 }
 
 // ===== 2단계: 평면도 + 전체 구역 소견 공간 종합 분석 (화재 전용) =====
@@ -2063,7 +2115,7 @@ async function saveCaseBackToArchive() {
     }
 
     if (savePhotos) {
-      updatedDetail.visionPhotos = attachedPhotos;
+      updatedDetail.visionPhotos = attachedPhotos.map(({ _sig, ...rest }) => rest);
       if (mode !== 'traffic' && floorplanImg) updatedDetail.floorplanImg = floorplanImg;
     } else {
       updatedDetail.visionPhotoNotes = attachedPhotos.map((p, i) => ({
