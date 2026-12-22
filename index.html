@@ -35,33 +35,58 @@
         .card-title { color: var(--text-main); font-size: 1.5rem; font-weight: 600; margin: 0 0 8px 0; }
         .card-desc { color: var(--text-sub); font-size: 1rem; text-align: center; margin: 0; }
 
-        /* 통합 스튜디오 진입용 작은 보조 버튼 */
+        /* 통합 스튜디오 진입 배너 (상단 카드와 통일된 무테두리 스타일) */
         .studio-link-wrap {
-            margin-top: 28px;
-            margin-bottom: 20px;
-            text-align: center;
+            margin-top: 10px;
+            margin-bottom: 30px;
+            width: 670px;
+            max-width: calc(100% - 40px);
+            box-sizing: border-box;
         }
         .studio-mini-btn {
-            display: inline-flex;
+            display: flex;
             align-items: center;
-            gap: 6px;
-            padding: 10px 20px;
-            border-radius: 999px;
+            justify-content: center;
+            gap: 16px;
+            width: 100%;
+            padding: 26px 32px;
+            border-radius: 24px;
             background-color: var(--card-bg);
-            border: 1px solid #d2d2d7;
-            color: #424245;
-            font-size: 0.92rem;
-            font-weight: 600;
+            border: 1px solid transparent;
+            color: var(--text-main);
             text-decoration: none;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
-            transition: all 0.2s ease;
+            box-sizing: border-box;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.04);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
         }
         .studio-mini-btn:hover {
-            border-color: #2563eb;
-            color: #1d4ed8;
-            background-color: #eff6ff;
-            transform: translateY(-2px);
-            box-shadow: 0 8px 18px rgba(37, 99, 235, 0.12);
+            transform: translateY(-8px);
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.08);
+        }
+        .studio-icon {
+            font-size: 2.6rem;
+            line-height: 1;
+        }
+        .studio-text {
+            text-align: left;
+        }
+        .studio-title {
+            font-size: 1.35rem;
+            font-weight: 600;
+            color: var(--text-main);
+            margin: 0 0 4px 0;
+        }
+        .studio-desc {
+            font-size: 0.95rem;
+            color: var(--text-sub);
+            margin: 0;
+        }
+        @media (max-width: 710px) {
+            .studio-link-wrap { width: 320px; }
+            .studio-mini-btn { padding: 22px 20px; gap: 12px; }
+            .studio-icon { font-size: 2.2rem; }
+            .studio-title { font-size: 1.15rem; }
+            .studio-desc { font-size: 0.85rem; }
         }
     </style>
 </head>
@@ -84,7 +109,11 @@
     </div>
     <div class="studio-link-wrap">
         <a href="report-studio.html" class="studio-mini-btn">
-            🔬 화재·안전사고 통합 스튜디오
+            <span class="studio-icon">🔬</span>
+            <div class="studio-text">
+                <div class="studio-title">화재·안전사고 통합 스튜디오</div>
+                <p class="studio-desc">평면도 · 현장 진술 · 사진 AI 감식 및 조사서 작성</p>
+            </div>
         </a>
     </div>
 </body>
