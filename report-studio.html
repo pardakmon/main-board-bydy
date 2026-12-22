@@ -354,8 +354,8 @@
     <section class="panel" id="workspacePanel">
       <div id="emptyWorkspace" class="empty-state">
         좌측 보관함에서 사건을 선택하거나,<br>
-        <b>[🔥 일반]</b> 탭에서 <b>[➕ 새 일반 화재 사건 시작]</b>을 눌러 바로 작업을 시작하세요.<br>
-        <span style="font-size:12.5px; font-weight:500;">· <b>공동주택 · 일반:</b> 평면도 구역 핀(①, ②, ③) + 현장 진술 + 현장 사진 AI 감식·조사서 초안<br>· <b>교통사고:</b> 현장 사진 파손·안전조치 AI 분석 + 안전사고조사서 완성</span>
+        <b>[🔥 일반]</b> 탭에서 <b>[➕ 새 일반 화재 사건 시작]</b>을 눌러 작업을 시작하세요.<br>
+        <span style="font-size:12.5px; font-weight:500;">· <b>공동주택 · 일반:</b> 평면도 · 현장 진술 · 사진 AI 교차 감식 및 발생보고서·조사서 작성<br>· <b>교통사고:</b> 현장 진술 · 사진 파손 분석 및 안전사고조사서 작성</span>
       </div>
 
       <div id="activeWorkspace" style="display:none;">
@@ -503,8 +503,12 @@
         <!-- 탭 2: 조사서 본문 -->
         <div id="pane-report" style="display:none;">
           <div id="fireReportAiBar" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:10px 12px; margin-bottom:12px;">
-            <div style="font-size:12.5px; color:#334155; font-weight:700;">
-              평면도 핀·전체 사진 소견·기존 개요를 종합해 <b>현장조사서(Ⅰ~Ⅷ) 본문 초안</b>을 작성합니다.
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+              <div style="display:inline-flex; background:#e2e8f0; border-radius:8px; padding:3px; gap:3px;">
+                <button type="button" class="small" id="btnFormFull" onclick="switchFireForm('full')" style="background:var(--navy); color:#fff; padding:5px 10px;">현장조사서 (Ⅰ~Ⅷ)</button>
+                <button type="button" class="small" id="btnFormOcc" onclick="switchFireForm('occurrence')" style="background:transparent; color:#475569; padding:5px 10px;">화재발생보고서 (가~마)</button>
+              </div>
+              <span id="fireFormHint" style="font-size:12px; color:#334155; font-weight:700;">평면도·진술·사진 소견을 종합해 <b>현장조사서(Ⅰ~Ⅷ)</b> 초안을 작성합니다.</span>
             </div>
             <button type="button" class="accent" id="btnGenFullReport" onclick="generateFullFireReportDraft()">✨ 현장조사서(Ⅰ~Ⅷ) AI 초안 작성</button>
           </div>
@@ -583,6 +587,8 @@ let drawerRects = [];
 let drawerDrawing = false;
 let drawerStart = null;
 
+let currentFireForm = 'full'; // 'full' (현장조사서 Ⅰ~Ⅷ) | 'occurrence' (화재발생보고서 가~마)
+
 const APT_SECTIONS = [
   { key: 'sec1', label: 'Ⅰ. 화재발생 개요 & Ⅱ. 화재조사 개요' },
   { key: 'sec2', label: 'Ⅲ. 화재건물(장소) 현황 & Ⅳ. 화재현장 일반사항' },
@@ -590,6 +596,14 @@ const APT_SECTIONS = [
   { key: 'sec4', label: 'Ⅵ. 발화지점 판정' },
   { key: 'sec5', label: 'Ⅶ. 화재원인 검토 (6대 요인별)' },
   { key: 'sec6', label: 'Ⅷ. 종합적 결론 (시사점 및 대책 포함)' }
+];
+
+const OCCURRENCE_SECTIONS = [
+  { key: 'occ_a', label: '가. 화재 개요 (발생일시·장소·피해 현황)' },
+  { key: 'occ_b', label: '나. 초기 목격·신고 및 CCTV·블랙박스 확인' },
+  { key: 'occ_c', label: '다. 초기 진화 및 소방활동 사항' },
+  { key: 'occ_d', label: '라. 연소 확대 및 주변 피해 유무' },
+  { key: 'occ_e', label: '마. 발화지점·배선·화재원인 검토' }
 ];
 
 const TRAFFIC_SECTIONS = [
@@ -646,8 +660,9 @@ function nowStr() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
 }
-function getSectionsDef(mode) {
-  return mode === 'traffic' ? TRAFFIC_SECTIONS : APT_SECTIONS;
+function getSectionsDef(mode, formType = currentFireForm) {
+  if (mode === 'traffic') return TRAFFIC_SECTIONS;
+  return formType === 'occurrence' ? OCCURRENCE_SECTIONS : APT_SECTIONS;
 }
 
 // ===== API 키 모달 =====
@@ -1059,15 +1074,10 @@ function openCaseIntoWorkspace(mode, reportId, detail) {
     dWrap.style.display = 'none';
   }
 
-  // 보고서 섹션 렌더링
-  const defs = getSectionsDef(mode);
-  const secData = detail.sections || {};
-  document.getElementById('reportSectionsContainer').innerHTML = defs.map(d => `
-    <div class="report-sec">
-      <label>${d.label}</label>
-      <textarea id="rep_${d.key}">${escapeHtml(secData[d.key] || '')}</textarea>
-    </div>
-  `).join('');
+  // 보고서 섹션 렌더링 (화재 모드 양식 복원)
+  currentFireForm = (!isTraffic && detail.fireForm === 'occurrence') ? 'occurrence' : 'full';
+  updateFireFormUI();
+  renderReportSections();
 
   // 공간 종합 분석 결과 복원
   const sp = (!isTraffic && detail.spatialAnalysis) ? detail.spatialAnalysis : null;
@@ -1081,9 +1091,69 @@ function openCaseIntoWorkspace(mode, reportId, detail) {
     document.getElementById('spatialResultBox').style.display = 'none';
   }
 
-  renderFloorplanUI();
+renderFloorplanUI();
   renderPhotoGrid();
   renderArchiveList();
+}
+
+function updateFireFormUI() {
+  const isOcc = currentFireForm === 'occurrence';
+  const btnFull = document.getElementById('btnFormFull');
+  const btnOcc = document.getElementById('btnFormOcc');
+  const hint = document.getElementById('fireFormHint');
+  const genBtn = document.getElementById('btnGenFullReport');
+  if (btnFull) {
+    btnFull.style.background = isOcc ? 'transparent' : 'var(--navy)';
+    btnFull.style.color = isOcc ? '#475569' : '#fff';
+  }
+  if (btnOcc) {
+    btnOcc.style.background = isOcc ? 'var(--navy)' : 'transparent';
+    btnOcc.style.color = isOcc ? '#fff' : '#475569';
+  }
+  if (hint) {
+    hint.innerHTML = isOcc
+      ? '평면도·진술·사진 소견을 종합해 <b>화재발생보고서(가~마)</b> 초안을 작성합니다.'
+      : '평면도·진술·사진 소견을 종합해 <b>현장조사서(Ⅰ~Ⅷ)</b> 초안을 작성합니다.';
+  }
+  if (genBtn) {
+    genBtn.textContent = isOcc
+      ? '✨ 화재발생보고서(가~마) AI 초안 작성'
+      : '✨ 현장조사서(Ⅰ~Ⅷ) AI 초안 작성';
+  }
+}
+
+function cacheCurrentFormFields() {
+  if (!activeCase) return;
+  const defs = getSectionsDef(activeCase.mode, currentFireForm);
+  const targetKey = (activeCase.mode !== 'traffic' && currentFireForm === 'occurrence') ? 'occurrenceSections' : 'sections';
+  const bucket = { ...(activeCase.detail[targetKey] || {}) };
+  defs.forEach(d => {
+    const el = document.getElementById(`rep_${d.key}`);
+    if (el) bucket[d.key] = el.value;
+  });
+  activeCase.detail[targetKey] = bucket;
+}
+
+function renderReportSections() {
+  if (!activeCase) return;
+  const defs = getSectionsDef(activeCase.mode, currentFireForm);
+  const sourceKey = (activeCase.mode !== 'traffic' && currentFireForm === 'occurrence') ? 'occurrenceSections' : 'sections';
+  const secData = activeCase.detail[sourceKey] || {};
+  document.getElementById('reportSectionsContainer').innerHTML = defs.map(d => `
+    <div class="report-sec">
+      <label>${d.label}</label>
+      <textarea id="rep_${d.key}">${escapeHtml(secData[d.key] || '')}</textarea>
+    </div>
+  `).join('');
+}
+
+function switchFireForm(formType) {
+  if (!activeCase || activeCase.mode === 'traffic' || currentFireForm === formType) return;
+  cacheCurrentFormFields();
+  currentFireForm = formType;
+  activeCase.detail.fireForm = formType;
+  updateFireFormUI();
+  renderReportSections();
 }
 
 // ===== 평면도 업로드 & 간단 그리기 =====
@@ -1955,6 +2025,7 @@ ${JSON.stringify(photoSummary)}
 
 function applySpatialResultToReport() {
   if (!activeCase || activeCase.mode === 'traffic') return;
+  if (currentFireForm !== 'full') switchFireForm('full');
   const origin = document.getElementById('spOrigin').value.trim();
   const spread = document.getElementById('spSpread').value.trim();
   const vuln = document.getElementById('spVuln').value.trim();
@@ -2005,8 +2076,10 @@ async function generateFullFireReportDraft() {
 
   try {
     const titleVal = document.getElementById('repTitle').value.trim();
+    const isOcc = currentFireForm === 'occurrence';
+    const targetDefs = isOcc ? OCCURRENCE_SECTIONS : APT_SECTIONS;
     const existingSecs = {};
-    APT_SECTIONS.forEach(d => {
+    targetDefs.forEach(d => {
       existingSecs[d.key] = document.getElementById(`rep_${d.key}`)?.value || '';
     });
 
@@ -2063,7 +2136,14 @@ ${JSON.stringify(photoSummary)}
 4. 전력선·통신선 등 배선 구분이나 주변 연소 확대 유무가 사진 소견에 언급된 경우 반드시 반영하세요.
 5. [현장 사진별 감식 소견]에 사진이 1장 이상 있을 때, 본문(특히 Ⅲ·Ⅳ 주변 피해, Ⅵ 발화지점 판정, Ⅶ 6대 요인별 원인 검토)에서 연소흔·배선·가연물·CCTV 등을 근거로 들 때는 해당 문장 끝에 반드시 "(사진 1 참조)", "(사진 2, 사진 4 참조)" 형식으로 정확한 photoRef 번호를 인용하세요. 목록에 없는 사진 번호는 절대 지어내지 말고, 사진 목록이 비어 있으면 사진 인용 표기를 생략하세요.
 
-[출력 JSON 스키마]
+${isOcc ? `[출력 JSON 스키마 - 화재발생보고서 요약형(가~마)]
+{
+  "occ_a": "가. 화재 개요 (발생일시, 장소, 대상물, 인명·재산 피해 현황 및 미포함 여부)",
+  "occ_b": "나. 초기 목격·신고 및 CCTV·블랙박스 확인 결과 (확보 여부, 투기·특이 장면 유무, 근거 사진 번호 인용)",
+  "occ_c": "다. 초기 진화 및 소방활동 사항 (소화기 등 초기 진화 시도 여부 및 완진 주체 명확히 구분)",
+  "occ_d": "라. 연소 확대 및 주변 피해 유무 (인접 건물·정차 차량 등 주변 피해 유무 및 근거 사진 번호 인용)",
+  "occ_e": "마. 발화지점·배선·화재원인 검토 (전력선/통신선 구분 명시, 배제/유력 요인 및 근거 사진 번호 인용)"
+}` : `[출력 JSON 스키마]
 {
   "sec1": "Ⅰ. 화재발생 개요 & Ⅱ. 화재조사 개요",
   "sec2": "Ⅲ. 화재건물(장소) 현황 & Ⅳ. 화재현장 일반사항 (건물 구조, CCTV/블랙박스 확보 여부, 주변 연소 피해 유무 및 근거 사진 번호 인용)",
@@ -2071,7 +2151,7 @@ ${JSON.stringify(photoSummary)}
   "sec4": "Ⅵ. 발화지점 판정 (평면도 구역·연소흔·탄화 패턴 근거, 발화 구역 및 발화지점 논리 전개, 근거 사진 번호 인용)",
   "sec5": "Ⅶ. 화재원인 검토 (1.전기적 요인 2.기계적 요인 3.화학적 요인 4.가스누출 5.방화/방화의심 6.부주의 등 6대 요인별 유력·배제 근거 및 근거 사진 번호 인용)",
   "sec6": "Ⅷ. 종합적 결론 (발화지점·화재원인 종합 요약 및 필요 시 시사점/추가 확인사항)"
-}`;
+}`}`;
 
     const parts = [{ text: prompt }];
     if (floorplanImg?.dataUrl) {
@@ -2082,16 +2162,17 @@ ${JSON.stringify(photoSummary)}
     }
 
     const parsed = await callGeminiJsonWithFallback(apiKey, parts);
-    APT_SECTIONS.forEach(d => {
+    targetDefs.forEach(d => {
       const el = document.getElementById(`rep_${d.key}`);
       if (el && parsed[d.key]) el.value = parsed[d.key];
     });
-    showBanner('✅ 현장조사서(Ⅰ~Ⅷ) 초안 작성 완료! [확인 필요] 항목을 보완한 뒤 저장·출력하세요.');
+    cacheCurrentFormFields();
+    showBanner(`✅ ${isOcc ? '화재발생보고서(가~마)' : '현장조사서(Ⅰ~Ⅷ)'} 초안 작성 완료! [확인 필요] 항목을 보완한 뒤 저장·출력하세요.`);
   } catch (e) {
-    showBanner(`❌ 현장조사서 초안 생성 실패: ${e.message}`, true);
+    showBanner(`❌ 초안 생성 실패: ${e.message}`, true);
   } finally {
     btn.disabled = false;
-    btn.textContent = '✨ 현장조사서(Ⅰ~Ⅷ) AI 초안 작성';
+    updateFireFormUI();
   }
 }
 
@@ -2118,9 +2199,9 @@ async function saveCaseBackToArchive() {
   btn.disabled = true; btn.textContent = '⏳ 저장 중...';
 
   try {
-    const defs = getSectionsDef(mode);
-    const sections = {};
-    defs.forEach(d => { sections[d.key] = document.getElementById(`rep_${d.key}`)?.value || ''; });
+    cacheCurrentFormFields();
+    const sections = activeCase.detail.sections || detail.sections || {};
+    const occurrenceSections = activeCase.detail.occurrenceSections || detail.occurrenceSections || {};
 
     const newTitle = document.getElementById('repTitle').value.trim() || detail.title || '제목 없음';
     const savePhotos = document.getElementById('chkSavePhotosToDb').checked;
@@ -2132,6 +2213,7 @@ async function saveCaseBackToArchive() {
       id,
       title: newTitle,
       sections,
+      ...(mode !== 'traffic' ? { fireForm: currentFireForm, occurrenceSections } : {}),
       savedAt: savedAtIso,
       savedAtStr: savedAtStrVal,
       witnessMemo: {
