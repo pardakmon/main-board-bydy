@@ -487,6 +487,9 @@
               <button type="button" onclick="document.getElementById('photoFileInput').click()">📁 사진 선택 (다중)</button>
               <button type="button" class="secondary" onclick="document.getElementById('photoCamInput').click()">📸 카메라 촬영</button>
               <span id="photoCountLabel" style="font-size:12px; color:var(--muted); font-weight:700;">0장 첨부됨</span>
+              <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:800; color:#1e40af; background:#eff6ff; border:1px solid #bfdbfe; padding:5px 9px; border-radius:8px; cursor:pointer;" title="단락흔·배선·미세 흔적 분석 시 체크하면 2048px 고화질로 처리합니다.">
+                <input type="checkbox" id="chkHighResPhoto" style="width:14px; height:14px;"> 🔍 고화질 업로드(2048px)
+              </label>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button type="button" class="accent" id="btnAnalyzeAllPhotos" onclick="analyzeAllPhotosWithVisionAI()">✨ 전체 사진 AI 감식 분석</button>
@@ -511,6 +514,17 @@
               <span id="fireFormHint" style="font-size:12px; color:#334155; font-weight:700;">평면도·진술·사진 소견을 종합해 <b>현장조사서(Ⅰ~Ⅷ)</b> 초안을 작성합니다.</span>
             </div>
             <button type="button" class="accent" id="btnGenFullReport" onclick="generateFullFireReportDraft()">✨ 현장조사서(Ⅰ~Ⅷ) AI 초안 작성</button>
+          </div>
+          <!-- 영등포 날씨 자동 조회 & [확인 필요] 점검 바 -->
+          <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:9px 12px; margin-bottom:12px;">
+            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+              <span style="font-size:12px; font-weight:800; color:var(--navy);">🌤️ 영등포 기상:</span>
+              <input type="datetime-local" id="weatherDatetime" style="padding:5px 8px; border:1px solid #cbd5e1; border-radius:7px; font-size:12px; font-family:inherit;">
+              <button type="button" class="small secondary" id="btnFetchWeather" onclick="fetchYeongdeungpoWeather()">날씨 조회</button>
+              <button type="button" class="small teal" id="btnApplyWeather" style="display:none;" onclick="applyWeatherToSection1()">↳ 개요에 반영</button>
+              <span id="weatherResultText" style="font-size:12px; color:#0f766e; font-weight:700;"></span>
+            </div>
+            <button type="button" class="small secondary" id="btnNextCheckNeeded" onclick="jumpToNextCheckNeeded()">✅ [확인 필요] 0건</button>
           </div>
           <div class="field">
             <label>문서 제목</label>
@@ -1074,6 +1088,14 @@ function openCaseIntoWorkspace(mode, reportId, detail) {
     dWrap.style.display = 'none';
   }
 
+  // 이전 사건의 날씨·점검 인덱스 초기화
+  lastFetchedWeatherText = '';
+  checkJumpIdx = 0;
+  const wResEl = document.getElementById('weatherResultText');
+  const wApplyBtn = document.getElementById('btnApplyWeather');
+  if (wResEl) wResEl.textContent = '';
+  if (wApplyBtn) wApplyBtn.style.display = 'none';
+
   // 보고서 섹션 렌더링 (화재 모드 양식 복원)
   currentFireForm = (!isTraffic && detail.fireForm === 'occurrence') ? 'occurrence' : 'full';
   updateFireFormUI();
@@ -1142,9 +1164,158 @@ function renderReportSections() {
   document.getElementById('reportSectionsContainer').innerHTML = defs.map(d => `
     <div class="report-sec">
       <label>${d.label}</label>
-      <textarea id="rep_${d.key}">${escapeHtml(secData[d.key] || '')}</textarea>
+      <textarea id="rep_${d.key}" oninput="updateCheckNeededCount()">${escapeHtml(secData[d.key] || '')}</textarea>
     </div>
   `).join('');
+  updateCheckNeededCount();
+
+  // 날씨 조회용 기본 시각이 비어 있으면 현재 시각으로 초기화
+  const dtInput = document.getElementById('weatherDatetime');
+  if (dtInput && !dtInput.value) {
+    const d = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    dtInput.value = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+}
+
+// ===== [확인 필요] 자동 카운트 · 바로 이동 =====
+let checkJumpIdx = 0;
+
+function getCheckNeededMatches() {
+  const matches = [];
+  const textareas = document.querySelectorAll('#reportSectionsContainer textarea');
+  textareas.forEach(el => {
+    const val = el.value || '';
+    let pos = 0;
+    while (true) {
+      const idx = val.indexOf('[확인 필요]', pos);
+      if (idx === -1) break;
+      matches.push({ el, start: idx, end: idx + '[확인 필요]'.length });
+      pos = idx + 1;
+    }
+  });
+  return matches;
+}
+
+function updateCheckNeededCount() {
+  const btn = document.getElementById('btnNextCheckNeeded');
+  if (!btn) return;
+  const cnt = getCheckNeededMatches().length;
+  if (cnt > 0) {
+    btn.textContent = `⚠️ [확인 필요] ${cnt}건 · 클릭 이동`;
+    btn.style.background = '#fef2f2';
+    btn.style.color = '#b91c1c';
+    btn.style.borderColor = '#fca5a5';
+  } else {
+    btn.textContent = '✅ [확인 필요] 0건';
+    btn.style.background = '#f0fdf4';
+    btn.style.color = '#15803d';
+    btn.style.borderColor = '#86efac';
+  }
+}
+
+function jumpToNextCheckNeeded() {
+  const matches = getCheckNeededMatches();
+  if (!matches.length) {
+    return showBanner('✅ 본문에 남아 있는 [확인 필요] 항목이 없습니다.');
+  }
+  if (checkJumpIdx >= matches.length) checkJumpIdx = 0;
+  const target = matches[checkJumpIdx];
+  checkJumpIdx = (checkJumpIdx + 1) % matches.length;
+
+  target.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  target.el.focus();
+  target.el.setSelectionRange(target.start, target.end);
+  showBanner(`🔎 [확인 필요] 이동 (${checkJumpIdx === 0 ? matches.length : checkJumpIdx}/${matches.length}) — 바로 입력해 덮어쓰세요.`);
+}
+
+// ===== 영등포구 일시별 날씨 자동 조회 (Open-Meteo) =====
+let lastFetchedWeatherText = '';
+
+function wmoCodeToKo(code) {
+  if (code === 0) return '맑음';
+  if (code === 1 || code === 2) return '구름 조금';
+  if (code === 3) return '흐림';
+  if (code === 45 || code === 48) return '안개';
+  if ([51, 53, 55, 56, 57].includes(code)) return '이슬비';
+  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return '비';
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return '눈';
+  if ([95, 96, 99].includes(code)) return '뇌우';
+  return '기상 확인 필요';
+}
+
+function degToWindDirKo(deg) {
+  const dirs = ['북', '북북동', '북동', '동북동', '동', '동남동', '남동', '남남동', '남', '남남서', '남서', '서남서', '서', '서북서', '북서', '북북서'];
+  return dirs[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16];
+}
+
+async function fetchYeongdeungpoWeather() {
+  const dtVal = document.getElementById('weatherDatetime')?.value;
+  if (!dtVal) return alert('조회할 년·월·일·시·분을 먼저 선택해주세요.');
+
+  const [dateStr, timeStr] = dtVal.split('T');
+  const hourNum = parseInt((timeStr || '00:00').split(':')[0], 10);
+  const btn = document.getElementById('btnFetchWeather');
+  const resEl = document.getElementById('weatherResultText');
+  const applyBtn = document.getElementById('btnApplyWeather');
+
+  btn.disabled = true; btn.textContent = '조회 중...';
+  resEl.textContent = '';
+
+  try {
+    const targetDate = new Date(`${dateStr}T00:00:00+09:00`);
+    const diffDays = (Date.now() - targetDate.getTime()) / (1000 * 60 * 60 * 24);
+    const baseUrl = diffDays > 5
+      ? 'https://archive-api.open-meteo.com/v1/archive'
+      : 'https://api.open-meteo.com/v1/forecast';
+
+    const url = `${baseUrl}?latitude=37.5263&longitude=126.8962&hourly=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timezone=Asia%2FSeoul&start_date=${dateStr}&end_date=${dateStr}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+
+    const h = data.hourly || {};
+    const idx = Math.min(Math.max(0, hourNum), (h.time?.length || 1) - 1);
+    if (!h.time || h.temperature_2m?.[idx] == null) {
+      throw new Error('해당 시각의 기상 데이터가 아직 없습니다.');
+    }
+
+    const sky = wmoCodeToKo(h.weather_code[idx]);
+    const temp = Number(h.temperature_2m[idx]).toFixed(1);
+    const hum = Math.round(h.relative_humidity_2m[idx]);
+    const wDir = degToWindDirKo(h.wind_direction_10m[idx]);
+    const wSpd = Number(h.wind_speed_10m[idx]).toFixed(1);
+    const rain = Number(h.precipitation[idx] || 0);
+
+    const rainText = rain > 0 ? `, 강수량 ${rain.toFixed(1)}mm` : '';
+    lastFetchedWeatherText = `${sky}, 기온 ${temp}℃, 습도 ${hum}%, ${wDir}풍 ${wSpd}m/s${rainText} (영등포구 ${dateStr} ${String(hourNum).padStart(2,'0')}시 기준)`;
+    resEl.textContent = lastFetchedWeatherText;
+    applyBtn.style.display = 'inline-block';
+    showBanner(`🌤️ 영등포구 기상 조회 완료: ${lastFetchedWeatherText}`);
+  } catch (e) {
+    resEl.textContent = '';
+    applyBtn.style.display = 'none';
+    showBanner(`❌ 날씨 조회 실패: ${e.message}`, true);
+  } finally {
+    btn.disabled = false; btn.textContent = '날씨 조회';
+  }
+}
+
+function applyWeatherToSection1() {
+  if (!activeCase || !lastFetchedWeatherText) return;
+  const firstKey = getSectionsDef(activeCase.mode, currentFireForm)[0]?.key;
+  const el = firstKey ? document.getElementById(`rep_${firstKey}`) : null;
+  if (!el) return;
+
+  const line = `○ 기상 상태: ${lastFetchedWeatherText}`;
+  if (/○ 기상 상태:[^\n]*/.test(el.value)) {
+    el.value = el.value.replace(/○ 기상 상태:[^\n]*/, line);
+  } else {
+    el.value = el.value.trim() ? `${el.value.trim()}\n${line}` : line;
+  }
+  cacheCurrentFormFields();
+  updateCheckNeededCount();
+  showBanner('✅ 조회된 영등포구 기상 정보를 개요 항목에 반영했습니다.');
 }
 
 function switchFireForm(formType) {
@@ -1500,15 +1671,20 @@ async function handlePhotoFiles(fileList, pinId = null) {
   const files = Array.from(fileList || []).filter(f => f.type.startsWith('image/'));
   if (!files.length) return;
 
-  showBanner(`📷 사진 ${files.length}장을 권장 규격(1024px)으로 최적화 중...`);
+  const isHiRes = Boolean(document.getElementById('chkHighResPhoto')?.checked);
+  const maxW = isHiRes ? 2048 : 1024;
+  const qual = isHiRes ? 0.90 : 0.78;
+
+  showBanner(`📷 사진 ${files.length}장을 ${isHiRes ? '고화질(2048px)' : '권장 규격(1024px)'}으로 최적화 중...`);
   for (const file of files) {
     try {
-      const compressed = await compressFileToJpeg(file, 1024, 0.78);
+      const compressed = await compressFileToJpeg(file, maxW, qual);
       attachedPhotos.push({
         id: `ph_${Date.now()}_${Math.random().toString(36).slice(2,6)}`,
         dataUrl: compressed.dataUrl,
         width: compressed.width,
         height: compressed.height,
+        highRes: isHiRes,
         title: '',
         description: '',
         vulnerability: '',
@@ -1595,7 +1771,7 @@ if (!attachedPhotos.length) {
       <div class="photo-card">
         <div class="photo-img-wrap">
           <img src="${p.dataUrl}" alt="사진 ${idx+1}">
-          <span class="photo-num-badge">사진 ${idx+1}${pinTag ? ' · 핀' + (floorplanPins.find(fp => fp.id === p.pinId)?.num || '') : ''}${p.analyzed ? ' · AI완료' : ''}${p.similarTo ? ` · ⚠️유사(${p.similarTo}번)` : ''}</span>
+          <span class="photo-num-badge">사진 ${idx+1}${p.highRes ? ' · HD' : ''}${pinTag ? ' · 핀' + (floorplanPins.find(fp => fp.id === p.pinId)?.num || '') : ''}${p.analyzed ? ' · AI완료' : ''}${p.similarTo ? ` · ⚠️유사(${p.similarTo}번)` : ''}</span>
           <button type="button" class="photo-del-btn" onclick="removePhoto(${idx})">삭제</button>
         </div>
         <div class="photo-body">
@@ -2124,6 +2300,7 @@ async function generateFullFireReportDraft() {
 ${JSON.stringify(existingSecs)}
 [현장 진술 및 기본 단서]
 ${getWitnessMemoText()}
+${lastFetchedWeatherText ? `[조회된 영등포구 기상 상태]\n${lastFetchedWeatherText}` : ''}
 [평면도 공간 종합 분석]
 ${JSON.stringify(spatialMemo)}
 [현장 사진별 감식 소견]
@@ -2167,6 +2344,7 @@ ${isOcc ? `[출력 JSON 스키마 - 화재발생보고서 요약형(가~마)]
       if (el && parsed[d.key]) el.value = parsed[d.key];
     });
     cacheCurrentFormFields();
+    updateCheckNeededCount();
     showBanner(`✅ ${isOcc ? '화재발생보고서(가~마)' : '현장조사서(Ⅰ~Ⅷ)'} 초안 작성 완료! [확인 필요] 항목을 보완한 뒤 저장·출력하세요.`);
   } catch (e) {
     showBanner(`❌ 초안 생성 실패: ${e.message}`, true);
