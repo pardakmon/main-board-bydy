@@ -533,6 +533,7 @@
           <!-- 영등포 건축물대장(구조·층수·면적·주용도) 자동 조회 바 -->
           <div id="bldLookupBar" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:9px 12px; margin-bottom:12px;">
             <span style="font-size:12px; font-weight:800; color:var(--navy);">🏢 건물 스펙:</span>
+            <button type="button" class="small" style="background:var(--navy); padding:5px 9px;" onclick="openPostcodeForBld()">🔍 신주소 검색</button>
             <input type="text" id="bldSigungu" value="11560" title="시군구코드 (영등포구 11560)" style="width:68px; padding:5px 7px; border:1px solid #cbd5e1; border-radius:7px; font-size:12px; font-family:inherit;">
             <input type="text" id="bldBjdong" list="ydpBjdongList" placeholder="법정동코드(5자리)" style="width:128px; padding:5px 7px; border:1px solid #cbd5e1; border-radius:7px; font-size:12px; font-family:inherit;">
             <datalist id="ydpBjdongList">
@@ -1356,6 +1357,37 @@ function applyWeatherToSection1() {
 
 // ===== 건축HUB 건축물대장 표제부(구조·층수·면적·주용도) 조회 =====
 let lastFetchedBldText = '';
+
+function openPostcodeForBld() {
+  if (typeof daum === 'undefined' || !daum.Postcode) {
+    return alert('주소 검색 스크립트를 불러오지 못했습니다. 새로고침 후 다시 시도해주세요.');
+  }
+  new daum.Postcode({
+    oncomplete: function(data) {
+      // 1) 법정동코드 10자리 -> 시군구(앞 5자리) + 법정동(뒤 5자리)
+      const bcode = String(data.bcode || '');
+      if (/^\d{10}$/.test(bcode)) {
+        document.getElementById('bldSigungu').value = bcode.slice(0, 5);
+        document.getElementById('bldBjdong').value = bcode.slice(5, 10);
+      }
+
+      // 2) 도로명 주소를 선택해도 지번 주소 확보 (autoJibunAddress 우선)
+      const jibunAddr = data.autoJibunAddress || data.jibunAddress || '';
+      const m = jibunAddr.match(/(산\s*)?(\d+)(?:-(\d+))?\s*$/);
+      if (m) {
+        document.getElementById('bldPlatGb').value = m[1] ? '1' : '0';
+        document.getElementById('bldLot').value = `${m[2]}-${m[3] || '0'}`;
+      }
+
+      // 3) 인증키가 이미 저장돼 있으면 바로 건축물대장 스펙 조회 실행
+      if (localStorage.getItem('bld_api_key')) {
+        fetchBuildingSpecs();
+      } else {
+        showBanner(`📍 주소 변환 완료 (${jibunAddr}) — 공공데이터포털 인증키를 저장한 뒤 [스펙 조회]를 눌러주세요.`);
+      }
+    }
+  }).open();
+}
 
 async function fetchBuildingSpecs() {
   const apiKey = localStorage.getItem('bld_api_key') || '';
