@@ -518,7 +518,6 @@
                 <option value="full">서식 1 · 일반화재(인명·연소피해 Ⅰ~Ⅷ)</option>
                 <option value="form2">서식 2 · 소규모 일반화재 (Ⅰ~Ⅵ)</option>
                 <option value="form3">서식 3 · 기타·극소화재 (1~6)</option>
-                <option value="occurrence">화재발생보고서 요약 (가~마)</option>
               </select>
               <span id="fireFormHint" style="font-size:12px; color:#334155; font-weight:700;"></span>
             </div>
@@ -818,7 +817,6 @@ function getFormBucketKey(mode, formType = currentFireForm) {
   if (mode === 'traffic') return 'sections';
   if (formType === 'form2') return 'form2Sections';
   if (formType === 'form3') return 'form3Sections';
-  if (formType === 'occurrence') return 'occurrenceSections';
   return 'sections';
 }
 
@@ -826,7 +824,6 @@ function getSectionsDef(mode, formType = currentFireForm) {
   if (mode === 'traffic') return TRAFFIC_SECTIONS;
   if (formType === 'form2') return FORM2_SECTIONS;
   if (formType === 'form3') return FORM3_SECTIONS;
-  if (formType === 'occurrence') return OCCURRENCE_SECTIONS;
   return APT_SECTIONS;
 }
 
@@ -1296,7 +1293,7 @@ function openCaseIntoWorkspace(mode, reportId, detail) {
   setDamageData(detail.damageInfo || null);
 
   // 보고서 섹션 렌더링 (화재 모드 서식 1~3 / 발생보고서 복원)
-  const validForms = ['full', 'form2', 'form3', 'occurrence'];
+  const validForms = ['full', 'form2', 'form3'];
   currentFireForm = (!isTraffic && validForms.includes(detail.fireForm)) ? detail.fireForm : 'full';
   updateFireFormUI();
   renderReportSections();
@@ -1326,8 +1323,7 @@ function openCaseIntoWorkspace(mode, reportId, detail) {
 const FIRE_FORM_META = {
   full: { label: '서식 1(Ⅰ~Ⅷ)', hint: '연소 확산·인명피해·대형 피해용 <b>서식 1(Ⅰ~Ⅷ)</b> 초안을 작성합니다.' },
   form2: { label: '서식 2(Ⅰ~Ⅵ)', hint: '소규모 일반화재용 <b>서식 2(Ⅰ~Ⅵ)</b> 초안을 작성합니다.' },
-  form3: { label: '서식 3(1~6)', hint: '음식물·쓰레기 등 극소화재용 <b>서식 3(1~6)</b> 초안을 작성합니다.' },
-  occurrence: { label: '발생보고서(가~마)', hint: '신속 보고용 <b>화재발생보고서(가~마)</b> 초안을 작성합니다.' }
+  form3: { label: '서식 3(1~6)', hint: '음식물·쓰레기 등 극소화재용 <b>서식 3(1~6)</b> 초안을 작성합니다.' }
 };
 
 function updateFireFormUI() {
@@ -1625,7 +1621,7 @@ async function fetchBuildingSpecs() {
 
 function applyBuildingSpecsToSection() {
   if (!activeCase || !lastFetchedBldText) return;
-  const targetMap = { full: 'sec2', form2: 'f2_sec2', form3: 'f3_sec1', occurrence: 'occ_a' };
+  const targetMap = { full: 'sec2', form2: 'f2_sec2', form3: 'f3_sec1' };
   const targetKey = targetMap[currentFireForm] || 'sec2';
   const el = document.getElementById(`rep_${targetKey}`);
   if (!el) return;
@@ -1758,7 +1754,7 @@ function updateMobSummary() {
 function applyMobilizationToReport() {
   const text = getMobilizationSummaryText();
   if (!activeCase || !text) return;
-  const mobTargetMap = { full: 'sec1', form2: 'f2_sec1', form3: 'f3_sec3', occurrence: 'occ_c' };
+  const mobTargetMap = { full: 'sec1', form2: 'f2_sec1', form3: 'f3_sec3' };
   const targetKey = activeCase.mode === 'traffic' ? 'sec3' : (mobTargetMap[currentFireForm] || 'sec1');
   const el = document.getElementById(`rep_${targetKey}`);
   if (!el) return;
@@ -1857,7 +1853,7 @@ function updateDamageSummary() {
 function applyDamageToReport() {
   const text = getDamageSummaryText();
   if (!activeCase || !text) return;
-  const dmgTargetMap = { full: 'sec1', form2: 'f2_sec1', form3: 'f3_sec3', occurrence: 'occ_a' };
+  const dmgTargetMap = { full: 'sec1', form2: 'f2_sec1', form3: 'f3_sec3' };
   const targetKey = dmgTargetMap[currentFireForm] || 'sec1';
   const el = document.getElementById(`rep_${targetKey}`);
   if (!el) return;
@@ -3042,14 +3038,7 @@ ${JSON.stringify(photoSummary)}
 
 ${getDamageSummaryText() ? `[입력된 완진시각 및 재산피해]\n${getDamageSummaryText()}` : ''}
 
-${currentFireForm === 'occurrence' ? `[출력 JSON 스키마 - 화재발생보고서 요약(가~마)]
-{
-  "occ_a": "가. 화재 개요 (발생일시, 완진시각, 장소, 대상물, 인명·재산 피해 현황)",
-  "occ_b": "나. 초기 목격·신고 및 CCTV·블랙박스 확인 결과 (확보 여부, 특이 장면 유무, 사진 번호 인용)",
-  "occ_c": "다. 초기 진화 및 소방활동 사항 (초기 진화 시도 여부 및 완진 주체, 동원자원)",
-  "occ_d": "라. 연소 확대 및 주변 피해 유무 (인접 건물·차량 피해 유무, 사진 번호 인용)",
-  "occ_e": "마. 발화지점·배선·화재원인 검토 (전력선/통신선 구분, 배제/유력 요인, 사진 번호 인용)"
-}` : currentFireForm === 'form2' ? `[출력 JSON 스키마 - 서식 2 소규모 일반화재(Ⅰ~Ⅵ)]
+${currentFireForm === 'form2' ? `[출력 JSON 스키마 - 서식 2 소규모 일반화재(Ⅰ~Ⅵ)]
 {
   "f2_sec1": "Ⅰ. 화재발생 개요(일시·완진·장소·대상·구조·인명/재산피해·동원자원) & Ⅱ. 화재조사 개요(조사일시·조사자·발화지점·원인·화재개요)",
   "f2_sec2": "Ⅲ. 화재건물(장소) 현황 (1.건축물 및 층별현황 2.소유자 3.점유자 4.소방안전관리 5.소방시설 6.보험가입)",
