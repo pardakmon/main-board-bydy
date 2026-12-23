@@ -533,7 +533,7 @@
             <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
               <span style="font-size:12px; font-weight:800; color:var(--navy);">🌤️ 영등포 기상:</span>
               <input type="date" id="weatherDate" style="padding:5px 7px; border:1px solid #cbd5e1; border-radius:7px; font-size:12px; font-family:inherit;">
-              <input type="text" id="weatherTime" inputmode="numeric" maxlength="5" placeholder="HH:MM (예: 15:04)" style="width:74px; padding:5px 7px; border:1px solid #cbd5e1; border-radius:7px; font-size:12px; font-family:inherit; text-align:center;" oninput="formatTime24(this)" onblur="normalizeTime24(this)">
+              <input type="text" id="weatherTime" inputmode="numeric" maxlength="5" placeholder="00:00" style="width:74px; padding:5px 7px; border:1px solid #cbd5e1; border-radius:7px; font-size:12px; font-family:inherit; text-align:center;" oninput="formatTime24(this)" onblur="normalizeTime24(this)">
               <button type="button" class="small secondary" id="btnFetchWeather" onclick="fetchYeongdeungpoWeather()">날씨 조회</button>
               <button type="button" class="small teal" id="btnApplyWeather" style="display:none;" onclick="applyWeatherToSection1()">↳ 개요에 반영</button>
               <span id="weatherResultText" style="font-size:12px; color:#0f766e; font-weight:700;"></span>
