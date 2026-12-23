@@ -303,8 +303,13 @@
       비전 AI 감식 분석, 평면도·진술 교차 분석, 현장조사서 초안 생성에 사용됩니다. 키는 현재 기기 브라우저(<code>localStorage</code>)에만 저장됩니다.
     </p>
     <div class="field">
+    <div class="field">
       <label>Gemini API Key</label>
       <input type="password" id="geminiApiKeyInput" placeholder="AIza... 키 붙여넣기">
+    </div>
+    <div class="field">
+      <label>공공데이터포털 인증키 (건축물대장 조회용 · 일반 인증키)</label>
+      <input type="password" id="bldApiKeyInput" placeholder="Decoding 인증키 붙여넣기">
     </div>
     <div style="display:flex; justify-content:flex-end; gap:8px;">
       <button type="button" class="secondary" onclick="closeApiKeyModal()">닫기</button>
@@ -526,6 +531,26 @@
             </div>
             <button type="button" class="small secondary" id="btnNextCheckNeeded" onclick="jumpToNextCheckNeeded()">✅ [확인 필요] 0건</button>
           </div>
+          <!-- 영등포 건축물대장(구조·층수·면적·주용도) 자동 조회 바 -->
+          <div id="bldLookupBar" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:9px 12px; margin-bottom:12px;">
+            <span style="font-size:12px; font-weight:800; color:var(--navy);">🏢 건물 스펙:</span>
+            <input type="text" id="bldSigungu" value="11560" title="시군구코드 (영등포구 11560)" style="width:68px; padding:5px 7px; border:1px solid #cbd5e1; border-radius:7px; font-size:12px; font-family:inherit;">
+            <input type="text" id="bldBjdong" list="ydpBjdongList" placeholder="법정동코드(5자리)" style="width:128px; padding:5px 7px; border:1px solid #cbd5e1; border-radius:7px; font-size:12px; font-family:inherit;">
+            <datalist id="ydpBjdongList">
+              <option value="10100">영등포동</option>
+              <option value="11500">당산동5가</option>
+              <option value="12900">양평동5가</option>
+              <option value="13000">양평동6가</option>
+            </datalist>
+            <select id="bldPlatGb" style="padding:5px 7px; border:1px solid #cbd5e1; border-radius:7px; font-size:12px; font-family:inherit;">
+              <option value="0">대지</option>
+              <option value="1">산</option>
+            </select>
+            <input type="text" id="bldLot" placeholder="번-지 (예: 94-0)" style="width:118px; padding:5px 7px; border:1px solid #cbd5e1; border-radius:7px; font-size:12px; font-family:inherit;">
+            <button type="button" class="small secondary" id="btnFetchBld" onclick="fetchBuildingSpecs()">스펙 조회</button>
+            <button type="button" class="small teal" id="btnApplyBld" style="display:none;" onclick="applyBuildingSpecsToSection()">↳ 현황(Ⅲ)에 반영</button>
+            <span id="bldResultText" style="font-size:12px; color:#0f766e; font-weight:700;"></span>
+          </div>
           <div class="field">
             <label>문서 제목</label>
             <input type="text" id="repTitle" style="font-weight:800; color:var(--navy);">
@@ -682,15 +707,18 @@ function getSectionsDef(mode, formType = currentFireForm) {
 // ===== API 키 모달 =====
 function openApiKeyModal() {
   document.getElementById('geminiApiKeyInput').value = localStorage.getItem('gemini_api_key') || '';
+  document.getElementById('bldApiKeyInput').value = localStorage.getItem('bld_api_key') || '';
   document.getElementById('apiKeyModal').style.display = 'flex';
 }
 function closeApiKeyModal() { document.getElementById('apiKeyModal').style.display = 'none'; }
 function saveApiKey() {
   const val = document.getElementById('geminiApiKeyInput').value.trim();
-  if (!val) return alert('API 키를 입력해주세요.');
-  localStorage.setItem('gemini_api_key', val);
+  const bldVal = document.getElementById('bldApiKeyInput').value.trim();
+  if (!val && !bldVal) return alert('API 키를 하나 이상 입력해주세요.');
+  if (val) localStorage.setItem('gemini_api_key', val);
+  if (bldVal) localStorage.setItem('bld_api_key', bldVal);
   closeApiKeyModal();
-  alert('✅ Gemini API 키가 이 기기에 저장되었습니다.');
+  alert('✅ API 키가 이 기기에 저장되었습니다.');
 }
 function getApiKeyOrWarn() {
   const key = localStorage.getItem('gemini_api_key') || '';
@@ -1316,6 +1344,83 @@ function applyWeatherToSection1() {
   cacheCurrentFormFields();
   updateCheckNeededCount();
   showBanner('✅ 조회된 영등포구 기상 정보를 개요 항목에 반영했습니다.');
+}
+
+// ===== 건축HUB 건축물대장 표제부(구조·층수·면적·주용도) 조회 =====
+let lastFetchedBldText = '';
+
+async function fetchBuildingSpecs() {
+  const apiKey = localStorage.getItem('bld_api_key') || '';
+  if (!apiKey) {
+    openApiKeyModal();
+    return alert('먼저 공공데이터포털 인증키(Decoding)를 입력하고 저장해주세요.');
+  }
+
+  const sigunguCd = (document.getElementById('bldSigungu')?.value || '11560').trim();
+  const bjdongCd = (document.getElementById('bldBjdong')?.value || '').trim().split(' ')[0];
+  const platGbCd = document.getElementById('bldPlatGb')?.value || '0';
+  const lotRaw = (document.getElementById('bldLot')?.value || '').trim();
+
+  if (!/^\d{5}$/.test(sigunguCd) || !/^\d{5}$/.test(bjdongCd) || !lotRaw) {
+    return alert('시군구코드(5자리), 법정동코드(5자리), 번-지를 모두 입력해주세요.');
+  }
+
+  const [bunRaw, jiRaw] = lotRaw.split('-');
+  const bun = String(parseInt(bunRaw || '0', 10)).padStart(4, '0');
+  const ji = String(parseInt(jiRaw || '0', 10)).padStart(4, '0');
+
+  const btn = document.getElementById('btnFetchBld');
+  const resEl = document.getElementById('bldResultText');
+  const applyBtn = document.getElementById('btnApplyBld');
+  btn.disabled = true; btn.textContent = '조회 중...';
+  resEl.textContent = '';
+
+  try {
+    const url = `https://apis.data.go.kr/1613000/BldRgstHubService/getBrTitleInfo?serviceKey=${encodeURIComponent(apiKey)}&sigunguCd=${sigunguCd}&bjdongCd=${bjdongCd}&platGbCd=${platGbCd}&bun=${bun}&ji=${ji}&_type=json&numOfRows=5&pageNo=1`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+
+    const itemsRaw = data?.response?.body?.items?.item;
+    const item = Array.isArray(itemsRaw) ? itemsRaw[0] : itemsRaw;
+    if (!item) throw new Error('해당 지번의 표제부 정보가 없습니다.');
+
+    const bldNm = item.bldNm ? `${item.bldNm}, ` : '';
+    const strct = item.strctCdNm || '[확인 필요]';
+    const grnd = item.grndFlrCnt ?? '[확인 필요]';
+    const ugrnd = item.ugrndFlrCnt ?? 0;
+    const totArea = item.totArea != null ? `${Number(item.totArea).toLocaleString()}㎡` : '[확인 필요]';
+    const archArea = item.archArea != null ? `${Number(item.archArea).toLocaleString()}㎡` : '[확인 필요]';
+    const purps = item.mainPurpsCdNm || '[확인 필요]';
+    const apr = item.useAprDay || '[확인 필요]';
+
+    lastFetchedBldText = `○ 건물 현황: ${bldNm}${strct}, 지상 ${grnd}층 / 지하 ${ugrnd}층, 주용도 ${purps}, 연면적 ${totArea}, 건축면적 ${archArea}, 사용승인일 ${apr}\n○ 소유자: [확인 필요] / 소방안전관리자: [확인 필요]`;
+    resEl.textContent = `${bldNm}${strct} · 지상${grnd}/지하${ugrnd}층 · 연면적 ${totArea} · ${purps}`;
+    applyBtn.style.display = 'inline-block';
+    showBanner('🏢 건축물대장 표제부 조회 완료! [↳ 현황(Ⅲ)에 반영]을 눌러 조사서에 넣으세요.');
+  } catch (e) {
+    resEl.textContent = '';
+    applyBtn.style.display = 'none';
+    showBanner(`❌ 건물 스펙 조회 실패: ${e.message} (브라우저 CORS 차단 시 중계 서버 필요)`, true);
+  } finally {
+    btn.disabled = false; btn.textContent = '스펙 조회';
+  }
+}
+
+function applyBuildingSpecsToSection() {
+  if (!activeCase || !lastFetchedBldText) return;
+  const targetKey = (activeCase.mode !== 'traffic' && currentFireForm === 'occurrence') ? 'occ_a' : 'sec2';
+  const el = document.getElementById(`rep_${targetKey}`);
+  if (!el) return;
+
+  if (/○ 건물 현황:[\s\S]*?(?=\n\n|$)/.test(el.value)) {
+    el.value = el.value.replace(/○ 건물 현황:[\s\S]*?(?=\n\n|$)/, lastFetchedBldText);
+  } else {
+    el.value = el.value.trim() ? `${el.value.trim()}\n\n${lastFetchedBldText}` : lastFetchedBldText;
+  }
+  cacheCurrentFormFields();
+  updateCheckNeededCount();
+  showBanner('✅ 건물 스펙을 보고서에 반영했습니다. 소유자·소방안전관리자는 직접 입력해 주세요.');
 }
 
 function switchFireForm(formType) {
