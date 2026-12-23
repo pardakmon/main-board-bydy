@@ -532,7 +532,8 @@
           <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:9px 12px; margin-bottom:12px;">
             <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
               <span style="font-size:12px; font-weight:800; color:var(--navy);">🌤️ 영등포 기상:</span>
-              <input type="datetime-local" id="weatherDatetime" style="padding:5px 8px; border:1px solid #cbd5e1; border-radius:7px; font-size:12px; font-family:inherit;">
+              <input type="date" id="weatherDate" style="padding:5px 7px; border:1px solid #cbd5e1; border-radius:7px; font-size:12px; font-family:inherit;">
+              <input type="text" id="weatherTime" inputmode="numeric" maxlength="5" placeholder="HH:MM (예: 15:04)" style="width:74px; padding:5px 7px; border:1px solid #cbd5e1; border-radius:7px; font-size:12px; font-family:inherit; text-align:center;" oninput="formatTime24(this)" onblur="normalizeTime24(this)">
               <button type="button" class="small secondary" id="btnFetchWeather" onclick="fetchYeongdeungpoWeather()">날씨 조회</button>
               <button type="button" class="small teal" id="btnApplyWeather" style="display:none;" onclick="applyWeatherToSection1()">↳ 개요에 반영</button>
               <span id="weatherResultText" style="font-size:12px; color:#0f766e; font-weight:700;"></span>
@@ -594,8 +595,8 @@
           <!-- 초진·완진시각 · 재산피해(부동산·동산) 입력 바 -->
           <div id="damageBar" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:9px 12px; margin-bottom:12px; font-size:12px;">
             <span style="font-weight:800; color:var(--navy);">💰 초진·완진 · 재산피해:</span>
-            <label style="display:inline-flex; align-items:center; gap:4px;">초진<span style="color:var(--muted); font-size:11px;">(선택)</span> <input type="time" id="dmgInitial" style="padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;" oninput="updateDamageSummary(); scheduleAutoSave();"></label>
-            <label style="display:inline-flex; align-items:center; gap:4px;">완진 <input type="time" id="dmgExtinguished" style="padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;" oninput="updateDamageSummary(); scheduleAutoSave();"></label>
+            <label style="display:inline-flex; align-items:center; gap:4px;">초진<span style="color:var(--muted); font-size:11px;">(선택)</span> <input type="text" id="dmgInitial" inputmode="numeric" maxlength="5" placeholder="00:00" style="width:62px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; text-align:center;" oninput="formatTime24(this); updateDamageSummary(); scheduleAutoSave();" onblur="normalizeTime24(this); updateDamageSummary(); scheduleAutoSave();"></label>
+            <label style="display:inline-flex; align-items:center; gap:4px;">완진 <input type="text" id="dmgExtinguished" inputmode="numeric" maxlength="5" placeholder="00:00" style="width:62px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; text-align:center;" oninput="formatTime24(this); updateDamageSummary(); scheduleAutoSave();" onblur="normalizeTime24(this); updateDamageSummary(); scheduleAutoSave();"></label>
             <label style="display:inline-flex; align-items:center; gap:4px;">부동산 <input type="number" min="0" id="dmgReal" placeholder="천원" style="width:76px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;" oninput="updateDamageSummary(); scheduleAutoSave();">천원</label>
             <label style="display:inline-flex; align-items:center; gap:4px;">동산 <input type="number" min="0" id="dmgMovable" placeholder="천원" style="width:76px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;" oninput="updateDamageSummary(); scheduleAutoSave();">천원</label>
             <span id="damageSummaryText" style="color:#0f766e; font-weight:800;">계 0천원</span>
@@ -813,6 +814,20 @@ function hideBanner() { document.getElementById('statusBanner').style.display = 
 function nowStr() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+
+function formatTime24(el) {
+  const digits = el.value.replace(/\D/g, '').slice(0, 4);
+  el.value = digits.length >= 3 ? `${digits.slice(0, 2)}:${digits.slice(2)}` : digits;
+}
+
+function normalizeTime24(el) {
+  const digits = el.value.replace(/\D/g, '');
+  if (!digits) { el.value = ''; return; }
+  const padded = digits.length <= 2 ? `${digits.padStart(2, '0')}00` : digits.padEnd(4, '0').slice(0, 4);
+  const hh = Math.min(23, parseInt(padded.slice(0, 2), 10) || 0);
+  const mm = Math.min(59, parseInt(padded.slice(2, 4), 10) || 0);
+  el.value = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 }
 function getFormBucketKey(mode, formType = currentFireForm) {
   if (mode === 'traffic') return 'sections';
@@ -1362,12 +1377,16 @@ function renderReportSections() {
   `).join('');
   updateCheckNeededCount();
 
-  // 날씨 조회용 기본 시각이 비어 있으면 현재 시각으로 초기화
-  const dtInput = document.getElementById('weatherDatetime');
-  if (dtInput && !dtInput.value) {
-    const d = new Date();
-    const pad = n => String(n).padStart(2, '0');
-    dtInput.value = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  // 날씨 조회용 기본 날짜·시간(24시간제)이 비어 있으면 현재 시각으로 초기화
+  const dInput = document.getElementById('weatherDate');
+  const tInput = document.getElementById('weatherTime');
+  const now = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  if (dInput && !dInput.value) {
+    dInput.value = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+  }
+  if (tInput && !tInput.value) {
+    tInput.value = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   }
 }
 
@@ -1443,11 +1462,12 @@ function degToWindDirKo(deg) {
 }
 
 async function fetchYeongdeungpoWeather() {
-  const dtVal = document.getElementById('weatherDatetime')?.value;
-  if (!dtVal) return alert('조회할 년·월·일·시·분을 먼저 선택해주세요.');
-
-  const [dateStr, timeStr] = dtVal.split('T');
-  const hourNum = parseInt((timeStr || '00:00').split(':')[0], 10);
+  const dateStr = document.getElementById('weatherDate')?.value;
+  const timeEl = document.getElementById('weatherTime');
+  if (!dateStr) return alert('조회할 날짜를 먼저 선택해주세요.');
+  if (timeEl) normalizeTime24(timeEl);
+  const timeStr = timeEl?.value || '00:00';
+  const hourNum = parseInt(timeStr.split(':')[0], 10) || 0;
   const btn = document.getElementById('btnFetchWeather');
   const resEl = document.getElementById('weatherResultText');
   const applyBtn = document.getElementById('btnApplyWeather');
