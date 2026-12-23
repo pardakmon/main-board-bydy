@@ -303,7 +303,6 @@
       비전 AI 감식 분석, 평면도·진술 교차 분석, 현장조사서 초안 생성에 사용됩니다. 키는 현재 기기 브라우저(<code>localStorage</code>)에만 저장됩니다.
     </p>
     <div class="field">
-    <div class="field">
       <label>Gemini API Key</label>
       <input type="password" id="geminiApiKeyInput" placeholder="AIza... 키 붙여넣기">
     </div>
@@ -1123,6 +1122,15 @@ function openCaseIntoWorkspace(mode, reportId, detail) {
   const wApplyBtn = document.getElementById('btnApplyWeather');
   if (wResEl) wResEl.textContent = '';
   if (wApplyBtn) wApplyBtn.style.display = 'none';
+
+  // 이전 사건의 건물 스펙 초기화 + 교통사고 모드일 때 조회 바 숨김
+  lastFetchedBldText = '';
+  const bResEl = document.getElementById('bldResultText');
+  const bApplyBtn = document.getElementById('btnApplyBld');
+  const bldBar = document.getElementById('bldLookupBar');
+  if (bResEl) bResEl.textContent = '';
+  if (bApplyBtn) bApplyBtn.style.display = 'none';
+  if (bldBar) bldBar.style.display = isTraffic ? 'none' : 'flex';
 
   // 보고서 섹션 렌더링 (화재 모드 양식 복원)
   currentFireForm = (!isTraffic && detail.fireForm === 'occurrence') ? 'occurrence' : 'full';
