@@ -369,6 +369,7 @@
             <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px;">
               <span id="activeTypeBadge" class="badge info">공동주택</span>
               <span id="activeSavedAt" style="font-size:11.5px; color:var(--muted);"></span>
+              <span id="autoSaveBadge" style="font-size:11px; color:#0f766e; font-weight:700;"></span>
             </div>
             <h2 id="activeCaseHeading" style="margin:0; font-size:20px; color:var(--navy);"></h2>
           </div>
@@ -470,15 +471,15 @@
             <div class="spatial-grid">
               <div style="grid-column: 1 / -1;">
                 <label>관계인 · 목격자 · 최초 신고자 진술</label>
-                <textarea id="witStatements" style="min-height:80px;" placeholder="예: 관계인이 외출 전 콘센트/전열기 전원 차단 진술. 목격자가 14:10경 우측 벽면에서 연기 최초 목격 진술..."></textarea>
+                <textarea id="witStatements" style="min-height:80px;" oninput="scheduleAutoSave()" placeholder="예: 관계인이 외출 전 콘센트/전열기 전원 차단 진술. 목격자가 14:10경 우측 벽면에서 연기 최초 목격 진술..."></textarea>
               </div>
               <div>
                 <label>CCTV · 블랙박스 확보 및 확인 내용</label>
-                <textarea id="witCctv" style="min-height:60px;" placeholder="예: 인근 차량 블랙박스 확보(투기 장면 미포함) / 내부 CCTV 미설치 등"></textarea>
+                <textarea id="witCctv" style="min-height:60px;" oninput="scheduleAutoSave()" placeholder="예: 인근 차량 블랙박스 확보(투기 장면 미포함) / 내부 CCTV 미설치 등"></textarea>
               </div>
               <div>
                 <label id="witEvidenceLabel">초기 진화 · 소방활동 · 수거물 메모</label>
-                <textarea id="witEvidence" style="min-height:60px;" placeholder="예: 소화기 초기 진화 후 소방대 방수 완진 / 전력선·통신선 여부 / 수거 시료 목록 등"></textarea>
+                <textarea id="witEvidence" style="min-height:60px;" oninput="scheduleAutoSave()" placeholder="예: 소화기 초기 진화 후 소방대 방수 완진 / 전력선·통신선 여부 / 수거 시료 목록 등"></textarea>
               </div>
             </div>
           </div>
@@ -519,6 +520,11 @@
               <span id="fireFormHint" style="font-size:12px; color:#334155; font-weight:700;">평면도·진술·사진 소견을 종합해 <b>현장조사서(Ⅰ~Ⅷ)</b> 초안을 작성합니다.</span>
             </div>
             <button type="button" class="accent" id="btnGenFullReport" onclick="generateFullFireReportDraft()">✨ 현장조사서(Ⅰ~Ⅷ) AI 초안 작성</button>
+          </div>
+          <!-- 교통사고 안전사고조사서 AI 초안 바 -->
+          <div id="trafficReportAiBar" style="display:none; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:10px 12px; margin-bottom:12px;">
+            <span style="font-size:12px; color:#1e3a8a; font-weight:700;">🚗 사고 진술·블랙박스·사진 파손 분석·동원 현황을 종합해 <b>안전사고조사서(Ⅰ~Ⅳ)</b> 초안을 작성합니다.</span>
+            <button type="button" class="accent" id="btnGenTrafficReport" onclick="generateTrafficReportDraft()">✨ 안전사고조사서(Ⅰ~Ⅳ) AI 초안 작성</button>
           </div>
           <!-- 영등포 날씨 자동 조회 & [확인 필요] 점검 바 -->
           <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:9px 12px; margin-bottom:12px;">
@@ -561,9 +567,52 @@
               <button type="button" class="small secondary" id="btnFetchBld" onclick="fetchBuildingSpecs()">스펙 조회</button>
             </div>
           </div>
+          <!-- 동원 인원 · 차량 파악 바 (소방 + 유관기관) -->
+          <div id="mobLookupBar" style="display:flex; flex-direction:column; gap:8px; background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:10px 12px; margin-bottom:12px;">
+            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; width:100%;">
+              <span style="font-size:12px; font-weight:800; color:var(--navy);">🚒 동원 현황:</span>
+              <span id="mobSummaryText" style="font-size:12px; color:#0f766e; font-weight:700;">인원 0명 · 차량 0대</span>
+              <button type="button" class="small teal" id="btnApplyMob" style="display:none;" onclick="applyMobilizationToReport()">↳ 본문에 반영</button>
+              <button type="button" class="small secondary" id="btnToggleMob" style="margin-left:auto; font-size:11.5px; padding:5px 9px;" onclick="toggleMobDetail()">인원·차량 입력 ▾</button>
+            </div>
+
+            <div id="mobDetailWrap" style="display:none; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:8px; padding:10px; font-size:12px;">
+              <div style="font-weight:800; color:var(--navy); margin-bottom:6px;">👥 동원 인원 (명)</div>
+              <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                <label style="display:inline-flex; align-items:center; gap:4px;">소방 <input type="number" min="0" id="mob_p_fire" style="width:54px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
+                <label style="display:inline-flex; align-items:center; gap:4px;">경찰 <input type="number" min="0" id="mob_p_police" style="width:54px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
+                <label style="display:inline-flex; align-items:center; gap:4px;">도시가스 <input type="number" min="0" id="mob_p_gas" style="width:54px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
+                <label style="display:inline-flex; align-items:center; gap:4px;">한전 <input type="number" min="0" id="mob_p_kepco" style="width:54px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
+                <label style="display:inline-flex; align-items:center; gap:4px;">구청 <input type="number" min="0" id="mob_p_gu" style="width:54px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
+                <label style="display:inline-flex; align-items:center; gap:4px;">기타 <input type="number" min="0" id="mob_p_etc" style="width:54px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
+              </div>
+
+              <div style="font-weight:800; color:var(--navy); margin-bottom:6px;">🚒 소방 차량 (대)</div>
+              <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                <label style="display:inline-flex; align-items:center; gap:4px;">펌프 <input type="number" min="0" id="mob_vf_pump" style="width:50px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
+                <label style="display:inline-flex; align-items:center; gap:4px;">탱크 <input type="number" min="0" id="mob_vf_tank" style="width:50px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
+                <label style="display:inline-flex; align-items:center; gap:4px;">구조 <input type="number" min="0" id="mob_vf_rescue" style="width:50px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
+                <label style="display:inline-flex; align-items:center; gap:4px;">구급 <input type="number" min="0" id="mob_vf_amb" style="width:50px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
+                <label style="display:inline-flex; align-items:center; gap:4px;">굴절 <input type="number" min="0" id="mob_vf_art" style="width:50px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
+                <label style="display:inline-flex; align-items:center; gap:4px;">고가 <input type="number" min="0" id="mob_vf_ladder" style="width:50px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
+                <label style="display:inline-flex; align-items:center; gap:4px;">특수 <input type="number" min="0" id="mob_vf_spec" style="width:50px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
+                <label style="display:inline-flex; align-items:center; gap:4px;">지휘 <input type="number" min="0" id="mob_vf_cmd" style="width:50px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
+                <label style="display:inline-flex; align-items:center; gap:4px;">기타 <input type="number" min="0" id="mob_vf_etc" style="width:50px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
+              </div>
+
+              <div style="font-weight:800; color:var(--navy); margin-bottom:6px;">🚓 유관기관 차량 (대)</div>
+              <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                <label style="display:inline-flex; align-items:center; gap:4px;">경찰 <input type="number" min="0" id="mob_vo_police" style="width:50px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
+                <label style="display:inline-flex; align-items:center; gap:4px;">도시가스 <input type="number" min="0" id="mob_vo_gas" style="width:50px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
+                <label style="display:inline-flex; align-items:center; gap:4px;">한전 <input type="number" min="0" id="mob_vo_kepco" style="width:50px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
+                <label style="display:inline-flex; align-items:center; gap:4px;">구청 <input type="number" min="0" id="mob_vo_gu" style="width:50px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
+                <label style="display:inline-flex; align-items:center; gap:4px;">기타 <input type="number" min="0" id="mob_vo_etc" style="width:50px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
+              </div>
+            </div>
+          </div>
           <div class="field">
             <label>문서 제목</label>
-            <input type="text" id="repTitle" style="font-weight:800; color:var(--navy);">
+            <input type="text" id="repTitle" oninput="scheduleAutoSave()" style="font-weight:800; color:var(--navy);">
           </div>
 
           <div id="diagramWrap" class="diagram-preview" style="display:none;">
@@ -1098,6 +1147,8 @@ function openCaseIntoWorkspace(mode, reportId, detail) {
   // 모드별 탭·버튼 라벨 맞춤 전환
   document.getElementById('floorplanPanel').style.display = isTraffic ? 'none' : 'block';
   document.getElementById('fireReportAiBar').style.display = isTraffic ? 'none' : 'flex';
+  const trAiBar = document.getElementById('trafficReportAiBar');
+  if (trAiBar) trAiBar.style.display = isTraffic ? 'flex' : 'none';
   document.getElementById('floorplanDrawerWrap').style.display = 'none';
   document.getElementById('workTabPhotos').textContent = isTraffic ? '📷 1. 진술 · 사고 사진 · AI 분석' : '🔬 1. 평면도 · 진술 · 사진 · AI 감식';
   document.getElementById('workTabReport').textContent = isTraffic ? '📄 2. 안전사고조사서 본문 편집' : '📄 2. 현장조사서 본문 편집';
@@ -1183,9 +1234,14 @@ function openCaseIntoWorkspace(mode, reportId, detail) {
     document.getElementById('spatialResultBox').style.display = 'none';
   }
 
-renderFloorplanUI();
+  setMobilizationData(detail.mobilization || null);
+  const asBadge = document.getElementById('autoSaveBadge');
+  if (asBadge) asBadge.textContent = '';
+
+  renderFloorplanUI();
   renderPhotoGrid();
   renderArchiveList();
+  checkAndRestoreLocalDraft();
 }
 
 function updateFireFormUI() {
@@ -1234,7 +1290,7 @@ function renderReportSections() {
   document.getElementById('reportSectionsContainer').innerHTML = defs.map(d => `
     <div class="report-sec">
       <label>${d.label}</label>
-      <textarea id="rep_${d.key}" oninput="updateCheckNeededCount()">${escapeHtml(secData[d.key] || '')}</textarea>
+      <textarea id="rep_${d.key}" oninput="updateCheckNeededCount(); scheduleAutoSave();">${escapeHtml(secData[d.key] || '')}</textarea>
     </div>
   `).join('');
   updateCheckNeededCount();
@@ -1385,6 +1441,7 @@ function applyWeatherToSection1() {
   }
   cacheCurrentFormFields();
   updateCheckNeededCount();
+  scheduleAutoSave();
   showBanner('✅ 조회된 영등포구 기상 정보를 개요 항목에 반영했습니다.');
 }
 
@@ -1504,7 +1561,295 @@ function applyBuildingSpecsToSection() {
   }
   cacheCurrentFormFields();
   updateCheckNeededCount();
+  scheduleAutoSave();
   showBanner('✅ 건물 스펙을 보고서에 반영했습니다. 소유자·소방안전관리자는 직접 입력해 주세요.');
+}
+
+// ===== 동원 인원 · 차량 파악 및 본문 반영 =====
+const MOB_PEOPLE = [
+  { id: 'mob_p_fire', key: 'fire', label: '소방' },
+  { id: 'mob_p_police', key: 'police', label: '경찰' },
+  { id: 'mob_p_gas', key: 'gas', label: '도시가스' },
+  { id: 'mob_p_kepco', key: 'kepco', label: '한전' },
+  { id: 'mob_p_gu', key: 'gu', label: '구청' },
+  { id: 'mob_p_etc', key: 'etc', label: '기타' }
+];
+const MOB_FIRE_VEH = [
+  { id: 'mob_vf_pump', key: 'pump', label: '펌프' },
+  { id: 'mob_vf_tank', key: 'tank', label: '탱크' },
+  { id: 'mob_vf_rescue', key: 'rescue', label: '구조' },
+  { id: 'mob_vf_amb', key: 'amb', label: '구급' },
+  { id: 'mob_vf_art', key: 'art', label: '굴절' },
+  { id: 'mob_vf_ladder', key: 'ladder', label: '고가' },
+  { id: 'mob_vf_spec', key: 'spec', label: '특수' },
+  { id: 'mob_vf_cmd', key: 'cmd', label: '지휘' },
+  { id: 'mob_vf_etc', key: 'etc', label: '기타' }
+];
+const MOB_OTHER_VEH = [
+  { id: 'mob_vo_police', key: 'police', label: '경찰' },
+  { id: 'mob_vo_gas', key: 'gas', label: '도시가스' },
+  { id: 'mob_vo_kepco', key: 'kepco', label: '한전' },
+  { id: 'mob_vo_gu', key: 'gu', label: '구청' },
+  { id: 'mob_vo_etc', key: 'etc', label: '기타' }
+];
+
+function toggleMobDetail() {
+  const wrap = document.getElementById('mobDetailWrap');
+  const btn = document.getElementById('btnToggleMob');
+  if (!wrap || !btn) return;
+  const open = wrap.style.display === 'none';
+  wrap.style.display = open ? 'block' : 'none';
+  btn.textContent = open ? '입력 닫기 ▴' : '인원·차량 입력 ▾';
+}
+
+function getMobilizationData() {
+  const readGroup = (list) => {
+    const obj = {};
+    list.forEach(item => {
+      const v = parseInt(document.getElementById(item.id)?.value || '0', 10);
+      obj[item.key] = isNaN(v) || v < 0 ? 0 : v;
+    });
+    return obj;
+  };
+  return {
+    people: readGroup(MOB_PEOPLE),
+    fireVeh: readGroup(MOB_FIRE_VEH),
+    otherVeh: readGroup(MOB_OTHER_VEH)
+  };
+}
+
+function setMobilizationData(data) {
+  const applyGroup = (list, src) => {
+    list.forEach(item => {
+      const el = document.getElementById(item.id);
+      if (el) el.value = (src && src[item.key]) ? src[item.key] : '';
+    });
+  };
+  applyGroup(MOB_PEOPLE, data?.people);
+  applyGroup(MOB_FIRE_VEH, data?.fireVeh);
+  applyGroup(MOB_OTHER_VEH, data?.otherVeh);
+  updateMobSummary();
+}
+
+function getMobilizationSummaryText() {
+  const m = getMobilizationData();
+  const pParts = [];
+  let pTotal = 0;
+  MOB_PEOPLE.forEach(item => {
+    const n = m.people[item.key] || 0;
+    if (n > 0) { pTotal += n; pParts.push(`${item.label} ${n}`); }
+  });
+
+  const fvParts = [];
+  let fvTotal = 0;
+  MOB_FIRE_VEH.forEach(item => {
+    const n = m.fireVeh[item.key] || 0;
+    if (n > 0) { fvTotal += n; fvParts.push(`${item.label} ${n}`); }
+  });
+
+  const ovParts = [];
+  let ovTotal = 0;
+  MOB_OTHER_VEH.forEach(item => {
+    const n = m.otherVeh[item.key] || 0;
+    if (n > 0) { ovTotal += n; ovParts.push(`${item.label} ${n}`); }
+  });
+
+  const vTotal = fvTotal + ovTotal;
+  if (pTotal === 0 && vTotal === 0) return '';
+
+  const pText = pTotal > 0 ? `인원 총 ${pTotal}명(${pParts.join(', ')})` : '인원 0명';
+  const vDetail = [];
+  if (fvTotal > 0) vDetail.push(`소방 ${fvTotal}[${fvParts.join(', ')}]`);
+  if (ovParts.length) vDetail.push(ovParts.join(', '));
+  const vText = vTotal > 0 ? `차량 총 ${vTotal}대(${vDetail.join(', ')})` : '차량 0대';
+  return `${pText} / ${vText}`;
+}
+
+function updateMobSummary() {
+  const text = getMobilizationSummaryText();
+  const sumEl = document.getElementById('mobSummaryText');
+  const applyBtn = document.getElementById('btnApplyMob');
+  if (sumEl) sumEl.textContent = text || '인원 0명 · 차량 0대';
+  if (applyBtn) applyBtn.style.display = text ? 'inline-block' : 'none';
+}
+
+function applyMobilizationToReport() {
+  const text = getMobilizationSummaryText();
+  if (!activeCase || !text) return;
+  const targetKey = (activeCase.mode !== 'traffic' && currentFireForm === 'occurrence') ? 'occ_c' : 'sec3';
+  const el = document.getElementById(`rep_${targetKey}`);
+  if (!el) return;
+
+  const line = `○ 동원 현황: ${text}`;
+  if (/○ 동원 현황:[^\n]*/.test(el.value)) {
+    el.value = el.value.replace(/○ 동원 현황:[^\n]*/, line);
+  } else {
+    el.value = el.value.trim() ? `${el.value.trim()}\n${line}` : line;
+  }
+  cacheCurrentFormFields();
+  updateCheckNeededCount();
+  scheduleAutoSave();
+  showBanner('✅ 동원 인원·차량 현황을 보고서에 반영했습니다.');
+}
+
+// ===== 텍스트 자동 임시저장 (localStorage) =====
+let autoSaveTimer = null;
+
+function getDraftStorageKey(mode, id) {
+  return `studio_draft_${mode}_${id}`;
+}
+
+function scheduleAutoSave() {
+  if (!activeCase) return;
+  if (autoSaveTimer) clearTimeout(autoSaveTimer);
+  autoSaveTimer = setTimeout(saveLocalDraftNow, 600);
+}
+
+function saveLocalDraftNow() {
+  if (!activeCase) return;
+  try {
+    cacheCurrentFormFields();
+    const payload = {
+      savedAt: nowStr(),
+      title: document.getElementById('repTitle')?.value || '',
+      fireForm: currentFireForm,
+      sections: activeCase.detail.sections || {},
+      occurrenceSections: activeCase.detail.occurrenceSections || {},
+      witnessMemo: {
+        statements: document.getElementById('witStatements')?.value || '',
+        cctv: document.getElementById('witCctv')?.value || '',
+        evidence: document.getElementById('witEvidence')?.value || ''
+      },
+      mobilization: getMobilizationData()
+    };
+    localStorage.setItem(getDraftStorageKey(activeCase.mode, activeCase.id), JSON.stringify(payload));
+    const badge = document.getElementById('autoSaveBadge');
+    if (badge) {
+      const d = new Date();
+      const ts = `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`;
+      badge.textContent = `· 💾 임시저장됨 (${ts})`;
+    }
+  } catch (e) {
+    console.warn('자동 임시저장 생략:', e);
+  }
+}
+
+function clearLocalDraft(mode, id) {
+  try {
+    localStorage.removeItem(getDraftStorageKey(mode, id));
+    const badge = document.getElementById('autoSaveBadge');
+    if (badge) badge.textContent = '';
+  } catch (e) {}
+}
+
+function checkAndRestoreLocalDraft() {
+  if (!activeCase) return;
+  const key = getDraftStorageKey(activeCase.mode, activeCase.id);
+  const raw = localStorage.getItem(key);
+  if (!raw) return;
+  try {
+    const draft = JSON.parse(raw);
+    if (!draft) return;
+    if (confirm(`💾 이 사건에 저장되지 않은 자동 임시저장본(${draft.savedAt || ''})이 있습니다.\n복구해서 이어서 작성할까요?\n\n※ 취소를 누르면 임시저장본을 삭제하고 보관함 원본을 유지합니다.`)) {
+      if (draft.title != null) document.getElementById('repTitle').value = draft.title;
+      if (draft.witnessMemo) {
+        document.getElementById('witStatements').value = draft.witnessMemo.statements || '';
+        document.getElementById('witCctv').value = draft.witnessMemo.cctv || '';
+        document.getElementById('witEvidence').value = draft.witnessMemo.evidence || '';
+      }
+      if (draft.sections) activeCase.detail.sections = draft.sections;
+      if (draft.occurrenceSections) activeCase.detail.occurrenceSections = draft.occurrenceSections;
+      if (activeCase.mode !== 'traffic' && draft.fireForm) {
+        currentFireForm = draft.fireForm;
+        updateFireFormUI();
+      }
+      if (draft.mobilization) setMobilizationData(draft.mobilization);
+      renderReportSections();
+      showBanner(`💾 임시저장본(${draft.savedAt || ''})을 복구했습니다. 작업 후 [☁️ 보관함 저장]을 눌러주세요.`);
+    } else {
+      clearLocalDraft(activeCase.mode, activeCase.id);
+    }
+  } catch (e) {
+    localStorage.removeItem(key);
+  }
+}
+
+// ===== 교통사고 안전사고조사서(Ⅰ~Ⅳ) AI 초안 작성 =====
+async function generateTrafficReportDraft() {
+  if (!activeCase || activeCase.mode !== 'traffic') return;
+  const apiKey = getApiKeyOrWarn();
+  if (!apiKey) return;
+
+  const btn = document.getElementById('btnGenTrafficReport');
+  btn.disabled = true;
+  btn.textContent = '⏳ 안전사고조사서 초안 작성 중...';
+  showBanner('🚗 사고 진술·블랙박스·사진 파손 분석·동원 현황을 종합해 안전사고조사서(Ⅰ~Ⅳ) 초안을 작성 중입니다...');
+
+  try {
+    const titleVal = document.getElementById('repTitle').value.trim();
+    const existingSecs = {};
+    TRAFFIC_SECTIONS.forEach(d => {
+      existingSecs[d.key] = document.getElementById(`rep_${d.key}`)?.value || '';
+    });
+
+    const rawSavedNotes = activeCase?.detail?.visionPhotoNotes;
+    const savedNotes = Array.isArray(rawSavedNotes) ? rawSavedNotes : (rawSavedNotes ? Object.values(rawSavedNotes) : []);
+    const photoSummary = attachedPhotos.length
+      ? attachedPhotos.map((p, i) => ({
+          photoRef: `사진 ${i + 1}`,
+          title: p.title || '',
+          finding: p.description || '',
+          safetyPoint: p.vulnerability || ''
+        }))
+      : savedNotes.map((n, i) => ({
+          photoRef: `사진 ${n.index || (i + 1)}`,
+          title: n.title || '',
+          finding: n.description || '',
+          safetyPoint: n.vulnerability || ''
+        }));
+
+    const mobText = getMobilizationSummaryText();
+    const prompt = `당신은 서울소방재난본부 재난조사팀(교통사고 안전사고조사) 조사관입니다.
+아래 [기존 입력 내용], [사고 진술 및 기본 단서], [현장 사진 파손·안전 소견]을 종합해 공식 「안전사고조사서」 Ⅰ~Ⅳ 초안을 JSON으로 작성하세요.
+
+[문서 제목] ${titleVal}
+[기존 입력된 섹션 내용]
+${JSON.stringify(existingSecs)}
+[사고 진술 및 기본 단서]
+${getWitnessMemoText()}
+${lastFetchedWeatherText ? `[조회된 영등포구 기상 상태]\n${lastFetchedWeatherText}` : ''}
+${mobText ? `[동원 인원 및 차량 현황]\n${mobText}` : ''}
+[현장 사진별 파손·안전 소견]
+${JSON.stringify(photoSummary)}
+
+[작성 원칙]
+1. 문체는 서울소방 안전사고조사서 공문 개조식("~함", "~확인됨", "~조치됨", "○ ...")으로 객관적이고 간결하게 작성하세요.
+2. 입력 데이터에 없는 사실(정확한 지번, 종료시각, 차량번호, 운전자 정보, 이송 병원, 경찰 처리 결과 등)은 절대 지어내지 말고 반드시 "[확인 필요]"로 표시하세요.
+3. 사진 목록이 있을 때 차량 파손·도로시설물·안전조치 근거 문장 끝에 "(사진 1 참조)" 형식으로 정확한 photoRef 번호를 인용하세요.
+
+[출력 JSON 스키마]
+{
+  "sec1": "Ⅰ. 안전사고 개요 & Ⅱ. 사고조사 개요 (발생일시, 장소, 기상, 관련 차량·인명피해 현황)",
+  "sec2": "Ⅲ-1. 사고경위 및 발생원인 (운전자·목격자 진술, 블랙박스/CCTV 확인 결과, 파손 흔적 기반 충돌 경위 및 추정 원인)",
+  "sec3": "Ⅲ-2. 주요 조치사항 (동원 인원·차량 현황, 인명구조·구급 이송, 유류 누출·배터리 차단 등 안전조치 및 경찰·유관기관 협조 사항)",
+  "sec4": "Ⅳ. 기타 사항 (현장 대응평가, 도로·시설·차량 안전 시사점 및 재발방지 제언)"
+}`;
+
+    const parsed = await callGeminiJsonWithFallback(apiKey, [{ text: prompt }]);
+    TRAFFIC_SECTIONS.forEach(d => {
+      const el = document.getElementById(`rep_${d.key}`);
+      if (el && parsed[d.key]) el.value = parsed[d.key];
+    });
+    cacheCurrentFormFields();
+    updateCheckNeededCount();
+    scheduleAutoSave();
+    showBanner('✅ 안전사고조사서(Ⅰ~Ⅳ) AI 초안 작성 완료! [확인 필요] 항목을 보완한 뒤 저장·출력하세요.');
+  } catch (e) {
+    showBanner(`❌ 초안 생성 실패: ${e.message}`, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '✨ 안전사고조사서(Ⅰ~Ⅳ) AI 초안 작성';
+  }
 }
 
 function switchFireForm(formType) {
@@ -2221,6 +2566,7 @@ async function transcribeWitnessVoice(base64, mimeType) {
     appendLine('witStatements', parsed.statements);
     appendLine('witCctv', parsed.cctv);
     appendLine('witEvidence', parsed.evidence);
+    scheduleAutoSave();
     showBanner('✅ 음성 내용이 현장 진술 · 기본 단서 칸에 자동 분류되어 입력되었습니다.');
   } catch (e) {
     showBanner(`❌ 음성 정리 실패: ${e.message}`, true);
@@ -2490,6 +2836,7 @@ ${JSON.stringify(existingSecs)}
 [현장 진술 및 기본 단서]
 ${getWitnessMemoText()}
 ${lastFetchedWeatherText ? `[조회된 영등포구 기상 상태]\n${lastFetchedWeatherText}` : ''}
+${getMobilizationSummaryText() ? `[동원 인원 및 차량 현황]\n${getMobilizationSummaryText()}` : ''}
 [평면도 공간 종합 분석]
 ${JSON.stringify(spatialMemo)}
 [현장 사진별 감식 소견]
@@ -2534,6 +2881,7 @@ ${isOcc ? `[출력 JSON 스키마 - 화재발생보고서 요약형(가~마)]
     });
     cacheCurrentFormFields();
     updateCheckNeededCount();
+    scheduleAutoSave();
     showBanner(`✅ ${isOcc ? '화재발생보고서(가~마)' : '현장조사서(Ⅰ~Ⅷ)'} 초안 작성 완료! [확인 필요] 항목을 보완한 뒤 저장·출력하세요.`);
   } catch (e) {
     showBanner(`❌ 초안 생성 실패: ${e.message}`, true);
@@ -2587,7 +2935,8 @@ async function saveCaseBackToArchive() {
         statements: document.getElementById('witStatements').value.trim(),
         cctv: document.getElementById('witCctv').value.trim(),
         evidence: document.getElementById('witEvidence').value.trim()
-      }
+      },
+      mobilization: getMobilizationData()
     };
 
     if (mode !== 'traffic') {
@@ -2637,6 +2986,7 @@ async function saveCaseBackToArchive() {
     ]);
 
     activeCase.detail = updatedDetail;
+    clearLocalDraft(mode, id);
     document.getElementById('activeCaseHeading').textContent = newTitle;
     document.getElementById('activeSavedAt').textContent = `마지막 저장: ${savedAtStrVal}`;
     showBanner('✅ 변경 내용과 분석 결과가 Firebase 보관함에 저장되었습니다.');
