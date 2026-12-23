@@ -462,8 +462,8 @@
           <div id="witnessPanel" style="border:1.5px solid #cbd5e1; background:#f8fafc; border-radius:14px; padding:14px; margin-bottom:16px;">
             <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; margin-bottom:8px;">
               <div>
-                <div style="font-size:14px; font-weight:800; color:var(--navy); margin-bottom:2px;">🗣️ 현장 진술 · 기본 단서 (사진 AI 감식 교차 분석에 자동 반영)</div>
-                <div style="font-size:11.5px; color:var(--muted);">관계인·목격자 진술과 CCTV/블랙박스, 초기 진화 내용을 적어두면 <b>개별 사진 분석 · 공간 종합 분석 · 조사서 초안</b>이 진술과 연소흔의 부합 여부를 함께 검토합니다.</div>
+                <div id="witPanelTitle" style="font-size:14px; font-weight:800; color:var(--navy); margin-bottom:2px;">🗣️ 현장 진술 · 기본 단서 (사진 AI 감식 교차 분석에 자동 반영)</div>
+                <div id="witPanelSub" style="font-size:11.5px; color:var(--muted);">관계인·목격자 진술과 CCTV/블랙박스, 초기 진화 내용을 적어두면 <b>개별 사진 분석 · 공간 종합 분석 · 조사서 초안</b>이 진술과 연소흔의 부합 여부를 함께 검토합니다.</div>
               </div>
               <button type="button" class="small accent" id="btnWitVoice" onclick="toggleWitnessVoice()">🎙️ 음성으로 진술 입력</button>
             </div>
@@ -477,7 +477,7 @@
                 <textarea id="witCctv" style="min-height:60px;" placeholder="예: 인근 차량 블랙박스 확보(투기 장면 미포함) / 내부 CCTV 미설치 등"></textarea>
               </div>
               <div>
-                <label>초기 진화 · 소방활동 · 수거물 메모</label>
+                <label id="witEvidenceLabel">초기 진화 · 소방활동 · 수거물 메모</label>
                 <textarea id="witEvidence" style="min-height:60px;" placeholder="예: 소화기 초기 진화 후 소방대 방수 완진 / 전력선·통신선 여부 / 수거 시료 목록 등"></textarea>
               </div>
             </div>
@@ -1102,6 +1102,27 @@ function openCaseIntoWorkspace(mode, reportId, detail) {
   document.getElementById('workTabPhotos').textContent = isTraffic ? '📷 1. 진술 · 사고 사진 · AI 분석' : '🔬 1. 평면도 · 진술 · 사진 · AI 감식';
   document.getElementById('workTabReport').textContent = isTraffic ? '📄 2. 안전사고조사서 본문 편집' : '📄 2. 현장조사서 본문 편집';
   document.getElementById('btnDownloadDocx').textContent = isTraffic ? '📥 사진 포함 안전사고조사서(.docx)' : '📥 평면도·사진 포함 워드(.docx)';
+
+  // 현장 진술 · 기본 단서 문구/예시 모드별 전환
+  document.getElementById('witPanelTitle').textContent = isTraffic
+    ? '🗣️ 사고 진술 · 기본 단서 (사진 AI 파손 분석에 자동 반영)'
+    : '🗣️ 현장 진술 · 기본 단서 (사진 AI 감식 교차 분석에 자동 반영)';
+  document.getElementById('witPanelSub').innerHTML = isTraffic
+    ? '운전자·목격자 진술과 블랙박스/CCTV, 현장 조치 내용을 적어두면 <b>사진 AI 분석</b>이 충돌 경위와 파손 흔적의 부합 여부를 함께 검토합니다.'
+    : '관계인·목격자 진술과 CCTV/블랙박스, 초기 진화 내용을 적어두면 <b>개별 사진 분석 · 공간 종합 분석 · 조사서 초안</b>이 진술과 연소흔의 부합 여부를 함께 검토합니다.';
+  document.getElementById('witEvidenceLabel').textContent = isTraffic
+    ? '현장 안전조치 · 구급 · 유관기관 메모'
+    : '초기 진화 · 소방활동 · 수거물 메모';
+
+  document.getElementById('witStatements').placeholder = isTraffic
+    ? '예: 1번 차량 운전자가 차선 변경 중 2번 차량 후미 추돌 진술. 목격자가 14:10경 급제동음 및 충격음 청취 진술...'
+    : '예: 관계인이 외출 전 콘센트/전열기 전원 차단 진술. 목격자가 14:10경 우측 벽면에서 연기 최초 목격 진술...';
+  document.getElementById('witCctv').placeholder = isTraffic
+    ? '예: 1·2번 차량 블랙박스 확보(충돌 직전 신호·차선 확인) / 도로 CCTV 사각지대 미확인 등'
+    : '예: 인근 차량 블랙박스 확보(투기 장면 미포함) / 내부 CCTV 미설치 등';
+  document.getElementById('witEvidence').placeholder = isTraffic
+    ? '예: 유류 누출 흡착포 조치, 차량 배터리 차단, 경찰 현장 통제 및 구급대 이송 병원 등'
+    : '예: 소화기 초기 진화 후 소방대 방수 완진 / 전력선·통신선 여부 / 수거 시료 목록 등';
 
   // 현장 진술 · 기본 단서 복원
   const wm = detail.witnessMemo || {};
