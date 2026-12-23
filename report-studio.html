@@ -513,13 +513,16 @@
         <div id="pane-report" style="display:none;">
           <div id="fireReportAiBar" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:10px 12px; margin-bottom:12px;">
             <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-              <div style="display:inline-flex; background:#e2e8f0; border-radius:8px; padding:3px; gap:3px;">
-                <button type="button" class="small" id="btnFormFull" onclick="switchFireForm('full')" style="background:var(--navy); color:#fff; padding:5px 10px;">현장조사서 (Ⅰ~Ⅷ)</button>
-                <button type="button" class="small" id="btnFormOcc" onclick="switchFireForm('occurrence')" style="background:transparent; color:#475569; padding:5px 10px;">화재발생보고서 (가~마)</button>
-              </div>
-              <span id="fireFormHint" style="font-size:12px; color:#334155; font-weight:700;">평면도·진술·사진 소견을 종합해 <b>현장조사서(Ⅰ~Ⅷ)</b> 초안을 작성합니다.</span>
+              <label for="fireFormSelect" style="font-size:12px; font-weight:800; color:var(--navy);">📋 보고서 서식:</label>
+              <select id="fireFormSelect" onchange="switchFireForm(this.value)" style="padding:6px 10px; border:1.5px solid var(--navy); border-radius:8px; font-size:12.5px; font-weight:800; color:var(--navy); background:#fff; font-family:inherit;">
+                <option value="full">서식 1 · 일반화재(인명·연소피해 Ⅰ~Ⅷ)</option>
+                <option value="form2">서식 2 · 소규모 일반화재 (Ⅰ~Ⅵ)</option>
+                <option value="form3">서식 3 · 기타·극소화재 (1~6)</option>
+                <option value="occurrence">화재발생보고서 요약 (가~마)</option>
+              </select>
+              <span id="fireFormHint" style="font-size:12px; color:#334155; font-weight:700;"></span>
             </div>
-            <button type="button" class="accent" id="btnGenFullReport" onclick="generateFullFireReportDraft()">✨ 현장조사서(Ⅰ~Ⅷ) AI 초안 작성</button>
+            <button type="button" class="accent" id="btnGenFullReport" onclick="generateFullFireReportDraft()">✨ 선택한 서식으로 AI 초안 작성</button>
           </div>
           <!-- 교통사고 안전사고조사서 AI 초안 바 -->
           <div id="trafficReportAiBar" style="display:none; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:10px 12px; margin-bottom:12px;">
@@ -567,6 +570,38 @@
               <button type="button" class="small secondary" id="btnFetchBld" onclick="fetchBuildingSpecs()">스펙 조회</button>
             </div>
           </div>
+          <!-- 위치도 · 건물사진(외관) 첨부 슬롯 -->
+          <div id="mediaSlotBar" style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:10px 12px; margin-bottom:12px;">
+            <span style="font-size:12px; font-weight:800; color:var(--navy);">🗺️ 위치도 · 건물사진:</span>
+            <input type="file" id="locImgInput" accept="image/*" style="display:none;" onchange="handleMediaSlotUpload('location', this.files[0])">
+            <input type="file" id="bldgImgInput" accept="image/*" style="display:none;" onchange="handleMediaSlotUpload('building', this.files[0])">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <button type="button" class="small secondary" onclick="document.getElementById('locImgInput').click()">📍 위치도 첨부</button>
+              <span id="locImgPreviewWrap" style="display:none; align-items:center; gap:4px;">
+                <img id="locImgThumb" src="" style="height:30px; border-radius:4px; border:1px solid #cbd5e1;">
+                <button type="button" class="small danger" style="padding:2px 6px; font-size:11px;" onclick="clearMediaSlot('location')">✕</button>
+              </span>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <button type="button" class="small secondary" onclick="document.getElementById('bldgImgInput').click()">🏢 건물사진 첨부</button>
+              <span id="bldgImgPreviewWrap" style="display:none; align-items:center; gap:4px;">
+                <img id="bldgImgThumb" src="" style="height:30px; border-radius:4px; border:1px solid #cbd5e1;">
+                <button type="button" class="small danger" style="padding:2px 6px; font-size:11px;" onclick="clearMediaSlot('building')">✕</button>
+              </span>
+            </div>
+            <span style="font-size:11.5px; color:var(--muted);">※ 워드(.docx)·인쇄 출력 시 [위치도 | 건물사진] 표로 자동 배치</span>
+          </div>
+
+          <!-- 완진시각 · 재산피해(부동산·동산) 입력 바 -->
+          <div id="damageBar" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:9px 12px; margin-bottom:12px; font-size:12px;">
+            <span style="font-weight:800; color:var(--navy);">💰 완진 · 재산피해:</span>
+            <label style="display:inline-flex; align-items:center; gap:4px;">완진 <input type="time" id="dmgExtinguished" style="padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;" oninput="updateDamageSummary(); scheduleAutoSave();"></label>
+            <label style="display:inline-flex; align-items:center; gap:4px;">부동산 <input type="number" min="0" id="dmgReal" placeholder="천원" style="width:76px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;" oninput="updateDamageSummary(); scheduleAutoSave();">천원</label>
+            <label style="display:inline-flex; align-items:center; gap:4px;">동산 <input type="number" min="0" id="dmgMovable" placeholder="천원" style="width:76px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;" oninput="updateDamageSummary(); scheduleAutoSave();">천원</label>
+            <span id="damageSummaryText" style="color:#0f766e; font-weight:800;">계 0천원</span>
+            <button type="button" class="small teal" id="btnApplyDamage" style="display:none;" onclick="applyDamageToReport()">↳ 본문에 반영</button>
+          </div>
+
           <!-- 동원 인원 · 차량 파악 바 (소방 + 유관기관) -->
           <div id="mobLookupBar" style="display:flex; flex-direction:column; gap:8px; background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:10px 12px; margin-bottom:12px;">
             <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; width:100%;">
@@ -580,10 +615,12 @@
               <div style="font-weight:800; color:var(--navy); margin-bottom:6px;">👥 동원 인원 (명)</div>
               <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
                 <label style="display:inline-flex; align-items:center; gap:4px;">소방 <input type="number" min="0" id="mob_p_fire" style="width:54px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
+                <label style="display:inline-flex; align-items:center; gap:4px;">의소대 <input type="number" min="0" id="mob_p_vol" style="width:54px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
                 <label style="display:inline-flex; align-items:center; gap:4px;">경찰 <input type="number" min="0" id="mob_p_police" style="width:54px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
-                <label style="display:inline-flex; align-items:center; gap:4px;">도시가스 <input type="number" min="0" id="mob_p_gas" style="width:54px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
-                <label style="display:inline-flex; align-items:center; gap:4px;">한전 <input type="number" min="0" id="mob_p_kepco" style="width:54px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
                 <label style="display:inline-flex; align-items:center; gap:4px;">구청 <input type="number" min="0" id="mob_p_gu" style="width:54px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
+                <label style="display:inline-flex; align-items:center; gap:4px;">주민센터 <input type="number" min="0" id="mob_p_dong" style="width:54px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
+                <label style="display:inline-flex; align-items:center; gap:4px;">한전 <input type="number" min="0" id="mob_p_kepco" style="width:54px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
+                <label style="display:inline-flex; align-items:center; gap:4px;">도시가스 <input type="number" min="0" id="mob_p_gas" style="width:54px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
                 <label style="display:inline-flex; align-items:center; gap:4px;">기타 <input type="number" min="0" id="mob_p_etc" style="width:54px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px;" oninput="updateMobSummary(); scheduleAutoSave();"></label>
               </div>
 
@@ -696,6 +733,21 @@ const APT_SECTIONS = [
   { key: 'sec6', label: 'Ⅷ. 종합적 결론 (시사점 및 대책 포함)' }
 ];
 
+const FORM2_SECTIONS = [
+  { key: 'f2_sec1', label: 'Ⅰ. 화재발생 개요 & Ⅱ. 화재조사 개요' },
+  { key: 'f2_sec2', label: 'Ⅲ. 화재건물(장소) 현황 (건축물·소유/점유·소방시설·보험)' },
+  { key: 'f2_sec3', label: 'Ⅳ. 화재현장 및 초기상황 (발생 이전·진술·소방활동)' },
+  { key: 'f2_sec4', label: 'Ⅴ. 발화지점 및 화재원인 (발화지점 검토 + 6대 요인별 검토·소결)' },
+  { key: 'f2_sec5', label: 'Ⅵ. 기타사항 (발화지점/원인·조치·시사점/대책·유관기관)' }
+];
+
+const FORM3_SECTIONS = [
+  { key: 'f3_sec1', label: '1. 화재발생 개요 & 2. 화재조사 개요' },
+  { key: 'f3_sec2', label: '3. 발화지점 및 화재원인 판정' },
+  { key: 'f3_sec3', label: '4. 재산피해 & 5. 동원자원' },
+  { key: 'f3_sec4', label: '6. 기타사항 (조치사항 · 참고사항)' }
+];
+
 const OCCURRENCE_SECTIONS = [
   { key: 'occ_a', label: '가. 화재 개요 (발생일시·장소·피해 현황)' },
   { key: 'occ_b', label: '나. 초기 목격·신고 및 CCTV·블랙박스 확인' },
@@ -703,6 +755,10 @@ const OCCURRENCE_SECTIONS = [
   { key: 'occ_d', label: '라. 연소 확대 및 주변 피해 유무' },
   { key: 'occ_e', label: '마. 발화지점·배선·화재원인 검토' }
 ];
+
+let locationImg = null;
+let buildingImg = null;
+let lastFetchedWeatherObj = null;
 
 const TRAFFIC_SECTIONS = [
   { key: 'sec1', label: 'Ⅰ. 안전사고 개요 & Ⅱ. 사고조사 개요' },
@@ -758,9 +814,20 @@ function nowStr() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
 }
+function getFormBucketKey(mode, formType = currentFireForm) {
+  if (mode === 'traffic') return 'sections';
+  if (formType === 'form2') return 'form2Sections';
+  if (formType === 'form3') return 'form3Sections';
+  if (formType === 'occurrence') return 'occurrenceSections';
+  return 'sections';
+}
+
 function getSectionsDef(mode, formType = currentFireForm) {
   if (mode === 'traffic') return TRAFFIC_SECTIONS;
-  return formType === 'occurrence' ? OCCURRENCE_SECTIONS : APT_SECTIONS;
+  if (formType === 'form2') return FORM2_SECTIONS;
+  if (formType === 'form3') return FORM3_SECTIONS;
+  if (formType === 'occurrence') return OCCURRENCE_SECTIONS;
+  return APT_SECTIONS;
 }
 
 // ===== API 키 모달 =====
@@ -1217,8 +1284,20 @@ function openCaseIntoWorkspace(mode, reportId, detail) {
   if (bApplyBtn) bApplyBtn.style.display = 'none';
   if (bldBar) bldBar.style.display = isTraffic ? 'none' : 'flex';
 
-  // 보고서 섹션 렌더링 (화재 모드 양식 복원)
-  currentFireForm = (!isTraffic && detail.fireForm === 'occurrence') ? 'occurrence' : 'full';
+  // 위치도·건물사진·재산피해·기상표 복원 (+ 교통사고 모드에서는 숨김)
+  locationImg = (!isTraffic && detail.locationImg) ? detail.locationImg : null;
+  buildingImg = (!isTraffic && detail.buildingImg) ? detail.buildingImg : null;
+  lastFetchedWeatherObj = detail.weatherData || null;
+  const mediaBar = document.getElementById('mediaSlotBar');
+  const dmgBar = document.getElementById('damageBar');
+  if (mediaBar) mediaBar.style.display = isTraffic ? 'none' : 'flex';
+  if (dmgBar) dmgBar.style.display = isTraffic ? 'none' : 'flex';
+  renderMediaSlots();
+  setDamageData(detail.damageInfo || null);
+
+  // 보고서 섹션 렌더링 (화재 모드 서식 1~3 / 발생보고서 복원)
+  const validForms = ['full', 'form2', 'form3', 'occurrence'];
+  currentFireForm = (!isTraffic && validForms.includes(detail.fireForm)) ? detail.fireForm : 'full';
   updateFireFormUI();
   renderReportSections();
 
@@ -1244,36 +1323,27 @@ function openCaseIntoWorkspace(mode, reportId, detail) {
   checkAndRestoreLocalDraft();
 }
 
+const FIRE_FORM_META = {
+  full: { label: '서식 1(Ⅰ~Ⅷ)', hint: '연소 확산·인명피해·대형 피해용 <b>서식 1(Ⅰ~Ⅷ)</b> 초안을 작성합니다.' },
+  form2: { label: '서식 2(Ⅰ~Ⅵ)', hint: '소규모 일반화재용 <b>서식 2(Ⅰ~Ⅵ)</b> 초안을 작성합니다.' },
+  form3: { label: '서식 3(1~6)', hint: '음식물·쓰레기 등 극소화재용 <b>서식 3(1~6)</b> 초안을 작성합니다.' },
+  occurrence: { label: '발생보고서(가~마)', hint: '신속 보고용 <b>화재발생보고서(가~마)</b> 초안을 작성합니다.' }
+};
+
 function updateFireFormUI() {
-  const isOcc = currentFireForm === 'occurrence';
-  const btnFull = document.getElementById('btnFormFull');
-  const btnOcc = document.getElementById('btnFormOcc');
+  const sel = document.getElementById('fireFormSelect');
   const hint = document.getElementById('fireFormHint');
   const genBtn = document.getElementById('btnGenFullReport');
-  if (btnFull) {
-    btnFull.style.background = isOcc ? 'transparent' : 'var(--navy)';
-    btnFull.style.color = isOcc ? '#475569' : '#fff';
-  }
-  if (btnOcc) {
-    btnOcc.style.background = isOcc ? 'var(--navy)' : 'transparent';
-    btnOcc.style.color = isOcc ? '#fff' : '#475569';
-  }
-  if (hint) {
-    hint.innerHTML = isOcc
-      ? '평면도·진술·사진 소견을 종합해 <b>화재발생보고서(가~마)</b> 초안을 작성합니다.'
-      : '평면도·진술·사진 소견을 종합해 <b>현장조사서(Ⅰ~Ⅷ)</b> 초안을 작성합니다.';
-  }
-  if (genBtn) {
-    genBtn.textContent = isOcc
-      ? '✨ 화재발생보고서(가~마) AI 초안 작성'
-      : '✨ 현장조사서(Ⅰ~Ⅷ) AI 초안 작성';
-  }
+  const meta = FIRE_FORM_META[currentFireForm] || FIRE_FORM_META.full;
+  if (sel) sel.value = currentFireForm;
+  if (hint) hint.innerHTML = meta.hint;
+  if (genBtn) genBtn.textContent = `✨ ${meta.label} AI 초안 작성`;
 }
 
 function cacheCurrentFormFields() {
   if (!activeCase) return;
   const defs = getSectionsDef(activeCase.mode, currentFireForm);
-  const targetKey = (activeCase.mode !== 'traffic' && currentFireForm === 'occurrence') ? 'occurrenceSections' : 'sections';
+  const targetKey = getFormBucketKey(activeCase.mode, currentFireForm);
   const bucket = { ...(activeCase.detail[targetKey] || {}) };
   defs.forEach(d => {
     const el = document.getElementById(`rep_${d.key}`);
@@ -1285,7 +1355,7 @@ function cacheCurrentFormFields() {
 function renderReportSections() {
   if (!activeCase) return;
   const defs = getSectionsDef(activeCase.mode, currentFireForm);
-  const sourceKey = (activeCase.mode !== 'traffic' && currentFireForm === 'occurrence') ? 'occurrenceSections' : 'sections';
+  const sourceKey = getFormBucketKey(activeCase.mode, currentFireForm);
   const secData = activeCase.detail[sourceKey] || {};
   document.getElementById('reportSectionsContainer').innerHTML = defs.map(d => `
     <div class="report-sec">
@@ -1414,6 +1484,11 @@ async function fetchYeongdeungpoWeather() {
     const rain = Number(h.precipitation[idx] || 0);
 
     const rainText = rain > 0 ? `, 강수량 ${rain.toFixed(1)}mm` : '';
+    lastFetchedWeatherObj = {
+      sky, temp: `${temp}℃`, hum: `${hum}%`, windDir: `${wDir}풍`, windSpd: `${wSpd} m/s`,
+      warning: '해당 없음',
+      refTime: `영등포구 ${dateStr} ${String(hourNum).padStart(2,'0')}시 기준`
+    };
     lastFetchedWeatherText = `${sky}, 기온 ${temp}℃, 습도 ${hum}%, ${wDir}풍 ${wSpd}m/s${rainText} (영등포구 ${dateStr} ${String(hourNum).padStart(2,'0')}시 기준)`;
     resEl.textContent = lastFetchedWeatherText;
     applyBtn.style.display = 'inline-block';
@@ -1550,7 +1625,8 @@ async function fetchBuildingSpecs() {
 
 function applyBuildingSpecsToSection() {
   if (!activeCase || !lastFetchedBldText) return;
-  const targetKey = (activeCase.mode !== 'traffic' && currentFireForm === 'occurrence') ? 'occ_a' : 'sec2';
+  const targetMap = { full: 'sec2', form2: 'f2_sec2', form3: 'f3_sec1', occurrence: 'occ_a' };
+  const targetKey = targetMap[currentFireForm] || 'sec2';
   const el = document.getElementById(`rep_${targetKey}`);
   if (!el) return;
 
@@ -1568,10 +1644,12 @@ function applyBuildingSpecsToSection() {
 // ===== 동원 인원 · 차량 파악 및 본문 반영 =====
 const MOB_PEOPLE = [
   { id: 'mob_p_fire', key: 'fire', label: '소방' },
+  { id: 'mob_p_vol', key: 'vol', label: '의소대' },
   { id: 'mob_p_police', key: 'police', label: '경찰' },
-  { id: 'mob_p_gas', key: 'gas', label: '도시가스' },
-  { id: 'mob_p_kepco', key: 'kepco', label: '한전' },
   { id: 'mob_p_gu', key: 'gu', label: '구청' },
+  { id: 'mob_p_dong', key: 'dong', label: '주민센터' },
+  { id: 'mob_p_kepco', key: 'kepco', label: '한전' },
+  { id: 'mob_p_gas', key: 'gas', label: '도시가스' },
   { id: 'mob_p_etc', key: 'etc', label: '기타' }
 ];
 const MOB_FIRE_VEH = [
@@ -1680,7 +1758,8 @@ function updateMobSummary() {
 function applyMobilizationToReport() {
   const text = getMobilizationSummaryText();
   if (!activeCase || !text) return;
-  const targetKey = (activeCase.mode !== 'traffic' && currentFireForm === 'occurrence') ? 'occ_c' : 'sec3';
+  const mobTargetMap = { full: 'sec1', form2: 'f2_sec1', form3: 'f3_sec3', occurrence: 'occ_c' };
+  const targetKey = activeCase.mode === 'traffic' ? 'sec3' : (mobTargetMap[currentFireForm] || 'sec1');
   const el = document.getElementById(`rep_${targetKey}`);
   if (!el) return;
 
@@ -1695,6 +1774,105 @@ function applyMobilizationToReport() {
   updateCheckNeededCount();
   scheduleAutoSave();
   showBanner('✅ 동원 인원·장비 현황을 조사서 양식으로 반영했습니다.');
+}
+
+// ===== 위치도 · 건물사진 첨부 슬롯 =====
+async function handleMediaSlotUpload(slot, file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  try {
+    const img = await compressFileToJpeg(file, 1024, 0.80);
+    if (slot === 'location') {
+      locationImg = img;
+      document.getElementById('locImgInput').value = '';
+    } else {
+      buildingImg = img;
+      document.getElementById('bldgImgInput').value = '';
+    }
+    renderMediaSlots();
+    showBanner(`✅ ${slot === 'location' ? '위치도' : '건물사진'} 이미지가 첨부되었습니다.`);
+  } catch (e) {
+    showBanner(`❌ 이미지 첨부 실패: ${e.message}`, true);
+  }
+}
+
+function clearMediaSlot(slot) {
+  if (slot === 'location') locationImg = null;
+  else buildingImg = null;
+  renderMediaSlots();
+}
+
+function renderMediaSlots() {
+  const locWrap = document.getElementById('locImgPreviewWrap');
+  const locThumb = document.getElementById('locImgThumb');
+  if (locWrap && locThumb) {
+    if (locationImg?.dataUrl) { locThumb.src = locationImg.dataUrl; locWrap.style.display = 'inline-flex'; }
+    else { locThumb.src = ''; locWrap.style.display = 'none'; }
+  }
+  const bWrap = document.getElementById('bldgImgPreviewWrap');
+  const bThumb = document.getElementById('bldgImgThumb');
+  if (bWrap && bThumb) {
+    if (buildingImg?.dataUrl) { bThumb.src = buildingImg.dataUrl; bWrap.style.display = 'inline-flex'; }
+    else { bThumb.src = ''; bWrap.style.display = 'none'; }
+  }
+}
+
+// ===== 완진시각 · 재산피해(부동산·동산) 입력 및 반영 =====
+function getDamageData() {
+  const real = Math.max(0, parseInt(document.getElementById('dmgReal')?.value || '0', 10) || 0);
+  const movable = Math.max(0, parseInt(document.getElementById('dmgMovable')?.value || '0', 10) || 0);
+  const extinguished = (document.getElementById('dmgExtinguished')?.value || '').trim();
+  return { extinguished, real, movable };
+}
+
+function setDamageData(d) {
+  const extEl = document.getElementById('dmgExtinguished');
+  const realEl = document.getElementById('dmgReal');
+  const movEl = document.getElementById('dmgMovable');
+  if (extEl) extEl.value = d?.extinguished || '';
+  if (realEl) realEl.value = d?.real ? d.real : '';
+  if (movEl) movEl.value = d?.movable ? d.movable : '';
+  updateDamageSummary();
+}
+
+function getDamageSummaryText() {
+  const d = getDamageData();
+  const total = d.real + d.movable;
+  const lines = [];
+  if (d.extinguished) lines.push(`○ 완진시각: ${d.extinguished}`);
+  if (total > 0) {
+    lines.push(`○ 재산피해: ${total.toLocaleString()}천원(부동산 ${d.real.toLocaleString()}천원, 동산 ${d.movable.toLocaleString()}천원)`);
+  }
+  return lines.join('\n');
+}
+
+function updateDamageSummary() {
+  const d = getDamageData();
+  const total = d.real + d.movable;
+  const sumEl = document.getElementById('damageSummaryText');
+  const btn = document.getElementById('btnApplyDamage');
+  if (sumEl) sumEl.textContent = `계 ${total.toLocaleString()}천원`;
+  if (btn) btn.style.display = (total > 0 || d.extinguished) ? 'inline-block' : 'none';
+}
+
+function applyDamageToReport() {
+  const text = getDamageSummaryText();
+  if (!activeCase || !text) return;
+  const dmgTargetMap = { full: 'sec1', form2: 'f2_sec1', form3: 'f3_sec3', occurrence: 'occ_a' };
+  const targetKey = dmgTargetMap[currentFireForm] || 'sec1';
+  const el = document.getElementById(`rep_${targetKey}`);
+  if (!el) return;
+
+  if (/○ 완진시각:[^\n]*(\n○ 재산피해:[^\n]*)?/.test(el.value)) {
+    el.value = el.value.replace(/○ 완진시각:[^\n]*(\n○ 재산피해:[^\n]*)?/, text);
+  } else if (/○ 재산피해:[^\n]*/.test(el.value)) {
+    el.value = el.value.replace(/○ 재산피해:[^\n]*/, text);
+  } else {
+    el.value = el.value.trim() ? `${el.value.trim()}\n${text}` : text;
+  }
+  cacheCurrentFormFields();
+  updateCheckNeededCount();
+  scheduleAutoSave();
+  showBanner('✅ 완진시각·재산피해 내역을 보고서에 반영했습니다.');
 }
 
 // ===== 텍스트 자동 임시저장 (localStorage) =====
@@ -1719,13 +1897,17 @@ function saveLocalDraftNow() {
       title: document.getElementById('repTitle')?.value || '',
       fireForm: currentFireForm,
       sections: activeCase.detail.sections || {},
+      form2Sections: activeCase.detail.form2Sections || {},
+      form3Sections: activeCase.detail.form3Sections || {},
       occurrenceSections: activeCase.detail.occurrenceSections || {},
       witnessMemo: {
         statements: document.getElementById('witStatements')?.value || '',
         cctv: document.getElementById('witCctv')?.value || '',
         evidence: document.getElementById('witEvidence')?.value || ''
       },
-      mobilization: getMobilizationData()
+      mobilization: getMobilizationData(),
+      damageInfo: getDamageData(),
+      weatherData: lastFetchedWeatherObj || null
     };
     localStorage.setItem(getDraftStorageKey(activeCase.mode, activeCase.id), JSON.stringify(payload));
     const badge = document.getElementById('autoSaveBadge');
@@ -1763,12 +1945,16 @@ function checkAndRestoreLocalDraft() {
         document.getElementById('witEvidence').value = draft.witnessMemo.evidence || '';
       }
       if (draft.sections) activeCase.detail.sections = draft.sections;
+      if (draft.form2Sections) activeCase.detail.form2Sections = draft.form2Sections;
+      if (draft.form3Sections) activeCase.detail.form3Sections = draft.form3Sections;
       if (draft.occurrenceSections) activeCase.detail.occurrenceSections = draft.occurrenceSections;
       if (activeCase.mode !== 'traffic' && draft.fireForm) {
         currentFireForm = draft.fireForm;
         updateFireFormUI();
       }
       if (draft.mobilization) setMobilizationData(draft.mobilization);
+      if (draft.damageInfo) setDamageData(draft.damageInfo);
+      if (draft.weatherData) lastFetchedWeatherObj = draft.weatherData;
       renderReportSections();
       showBanner(`💾 임시저장본(${draft.savedAt || ''})을 복구했습니다. 작업 후 [☁️ 보관함 저장]을 눌러주세요.`);
     } else {
@@ -2786,14 +2972,14 @@ async function generateFullFireReportDraft() {
   if (!apiKey) return;
 
   const btn = document.getElementById('btnGenFullReport');
+  const formLabel = (FIRE_FORM_META[currentFireForm] || FIRE_FORM_META.full).label;
   btn.disabled = true;
-  btn.textContent = '⏳ 현장조사서 초안 작성 중...';
-  showBanner('📝 평면도 핀·사진 감식 소견·기존 개요를 종합해 현장조사서(Ⅰ~Ⅷ) 초안을 작성 중입니다...');
+  btn.textContent = `⏳ ${formLabel} 초안 작성 중...`;
+  showBanner(`📝 평면도 핀·사진 감식 소견·기존 개요를 종합해 ${formLabel} 초안을 작성 중입니다...`);
 
   try {
     const titleVal = document.getElementById('repTitle').value.trim();
-    const isOcc = currentFireForm === 'occurrence';
-    const targetDefs = isOcc ? OCCURRENCE_SECTIONS : APT_SECTIONS;
+    const targetDefs = getSectionsDef(activeCase.mode, currentFireForm);
     const existingSecs = {};
     targetDefs.forEach(d => {
       existingSecs[d.key] = document.getElementById(`rep_${d.key}`)?.value || '';
@@ -2832,7 +3018,7 @@ async function generateFullFireReportDraft() {
 
     const caseType = activeCase.mode === 'apt' ? '공동주택 화재' : '일반/사업장 화재';
     const prompt = `당신은 서울소방재난본부 수석 화재조사관입니다.
-아래 [사건 개요/기존 입력], [평면도 공간 분석], [현장 사진별 감식 소견]을 모두 종합해 공식 「화재현장조사서」 Ⅰ~Ⅷ 초안을 JSON으로 작성하세요.
+아래 [사건 개요/기존 입력], [평면도 공간 분석], [현장 사진별 감식 소견]을 모두 종합해 공식 「${formLabel}」 초안을 JSON으로 작성하세요.
 
 [사건 유형] ${caseType}
 [문서 제목] ${titleVal}
@@ -2854,21 +3040,36 @@ ${JSON.stringify(photoSummary)}
 4. 전력선·통신선 등 배선 구분이나 주변 연소 확대 유무가 사진 소견에 언급된 경우 반드시 반영하세요.
 5. [현장 사진별 감식 소견]에 사진이 1장 이상 있을 때, 본문(특히 Ⅲ·Ⅳ 주변 피해, Ⅵ 발화지점 판정, Ⅶ 6대 요인별 원인 검토)에서 연소흔·배선·가연물·CCTV 등을 근거로 들 때는 해당 문장 끝에 반드시 "(사진 1 참조)", "(사진 2, 사진 4 참조)" 형식으로 정확한 photoRef 번호를 인용하세요. 목록에 없는 사진 번호는 절대 지어내지 말고, 사진 목록이 비어 있으면 사진 인용 표기를 생략하세요.
 
-${isOcc ? `[출력 JSON 스키마 - 화재발생보고서 요약형(가~마)]
+${getDamageSummaryText() ? `[입력된 완진시각 및 재산피해]\n${getDamageSummaryText()}` : ''}
+
+${currentFireForm === 'occurrence' ? `[출력 JSON 스키마 - 화재발생보고서 요약(가~마)]
 {
-  "occ_a": "가. 화재 개요 (발생일시, 장소, 대상물, 인명·재산 피해 현황 및 미포함 여부)",
-  "occ_b": "나. 초기 목격·신고 및 CCTV·블랙박스 확인 결과 (확보 여부, 투기·특이 장면 유무, 근거 사진 번호 인용)",
-  "occ_c": "다. 초기 진화 및 소방활동 사항 (소화기 등 초기 진화 시도 여부 및 완진 주체 명확히 구분)",
-  "occ_d": "라. 연소 확대 및 주변 피해 유무 (인접 건물·정차 차량 등 주변 피해 유무 및 근거 사진 번호 인용)",
-  "occ_e": "마. 발화지점·배선·화재원인 검토 (전력선/통신선 구분 명시, 배제/유력 요인 및 근거 사진 번호 인용)"
-}` : `[출력 JSON 스키마]
+  "occ_a": "가. 화재 개요 (발생일시, 완진시각, 장소, 대상물, 인명·재산 피해 현황)",
+  "occ_b": "나. 초기 목격·신고 및 CCTV·블랙박스 확인 결과 (확보 여부, 특이 장면 유무, 사진 번호 인용)",
+  "occ_c": "다. 초기 진화 및 소방활동 사항 (초기 진화 시도 여부 및 완진 주체, 동원자원)",
+  "occ_d": "라. 연소 확대 및 주변 피해 유무 (인접 건물·차량 피해 유무, 사진 번호 인용)",
+  "occ_e": "마. 발화지점·배선·화재원인 검토 (전력선/통신선 구분, 배제/유력 요인, 사진 번호 인용)"
+}` : currentFireForm === 'form2' ? `[출력 JSON 스키마 - 서식 2 소규모 일반화재(Ⅰ~Ⅵ)]
 {
-  "sec1": "Ⅰ. 화재발생 개요 & Ⅱ. 화재조사 개요",
-  "sec2": "Ⅲ. 화재건물(장소) 현황 & Ⅳ. 화재현장 일반사항 (건물 구조, CCTV/블랙박스 확보 여부, 주변 연소 피해 유무 및 근거 사진 번호 인용)",
-  "sec3": "Ⅴ. 초기상황 및 소방활동 사항 (초기 발견·신고, 초기 진화 시도 여부, 소방대 진압 및 유관기관 조치)",
-  "sec4": "Ⅵ. 발화지점 판정 (평면도 구역·연소흔·탄화 패턴 근거, 발화 구역 및 발화지점 논리 전개, 근거 사진 번호 인용)",
-  "sec5": "Ⅶ. 화재원인 검토 (1.전기적 요인 2.기계적 요인 3.화학적 요인 4.가스누출 5.방화/방화의심 6.부주의 등 6대 요인별 유력·배제 근거 및 근거 사진 번호 인용)",
-  "sec6": "Ⅷ. 종합적 결론 (발화지점·화재원인 종합 요약 및 필요 시 시사점/추가 확인사항)"
+  "f2_sec1": "Ⅰ. 화재발생 개요(일시·완진·장소·대상·구조·인명/재산피해·동원자원) & Ⅱ. 화재조사 개요(조사일시·조사자·발화지점·원인·화재개요)",
+  "f2_sec2": "Ⅲ. 화재건물(장소) 현황 (1.건축물 및 층별현황 2.소유자 3.점유자 4.소방안전관리 5.소방시설 6.보험가입)",
+  "f2_sec3": "Ⅳ. 화재현장 및 초기상황 (1.발생 이전 상황 2.발견·통보 및 관계자 진술 3.소방 활동상황)",
+  "f2_sec4": "Ⅴ. 발화지점 및 화재원인 (□ 발화지점 검토: 진술·CCTV·구조/가연물·연소상황·소결 / □ 화재원인 검토: 1.전기 2.방화 3.부주의 4.기계 5.가스 6.기타 7.검토소결, 사진 번호 인용)",
+  "f2_sec5": "Ⅵ. 기타사항 (1.발화지점 및 발화원인 요약 2.예상·조치사항 3.시사점 및 대책 4.유관기관 참석자 5.기타)"
+}` : currentFireForm === 'form3' ? `[출력 JSON 스키마 - 서식 3 기타·극소화재(1~6)]
+{
+  "f3_sec1": "1. 화재발생 개요(발생일시·완진·장소·대상·구조·소유/점유자) & 2. 화재조사 개요(조사일시·조사자·발화지점·원인·화재개요)",
+  "f3_sec2": "3. 발화지점 및 화재원인 판정 (가. 신고자/관계자 진술 나. 초기진화·소방활동 다. 연소범위·가연물 라. CCTV 확인 마. 타 요인 배제 및 최종 추정, 사진 번호 인용)",
+  "f3_sec3": "4. 재산피해(부동산·동산 내역) & 5. 동원자원(○ 인원 / ○ 장비)",
+  "f3_sec4": "6. 기타사항 (가. 유관기관 출동·조치사항 나. 주변 연소확대·인명피해 없음 등 참고사항)"
+}` : `[출력 JSON 스키마 - 서식 1 일반화재(인명·연소피해 Ⅰ~Ⅷ)]
+{
+  "sec1": "Ⅰ. 화재발생 개요(일시·완진·장소·대상·구조·인명/재산피해·동원자원) & Ⅱ. 화재조사 개요(조사일시·조사자·발화지점·원인·화재개요)",
+  "sec2": "Ⅲ. 화재건물(장소) 현황(건축물·소유/점유·용도·소방안전관리·소방시설·보험·층별현황) & Ⅳ. 화재현장 일반사항(주변 여건·발화장소 구조, 사진 번호 인용)",
+  "sec3": "Ⅴ. 초기상황 및 소방활동 사항 (1.발생 이전 2.발견·통보·진술 3.소방 활동상황 4.특이사항)",
+  "sec4": "Ⅵ. 발화지점 판정 (1.진술 측면 2.주변 연소진행 3.CCTV 분석 4.가연물 배치 5.연소 상황 6.검토 소결, 사진 번호 인용)",
+  "sec5": "Ⅶ. 화재원인 검토 (1.전기적 2.고의적/방화 3.인적부주의 4.기계적 5.가스적 6.기타 7.화재원인 검토소결, 사진 번호 인용)",
+  "sec6": "Ⅷ. 종합적 결론 (1.발화지점/원인 2.연소확대/피해 사유 3.예상·조치사항 4.시사점 및 대책 5.유관기관 참석 현황 6.기타)"
 }`}`;
 
     const parts = [{ text: prompt }];
@@ -2887,7 +3088,7 @@ ${isOcc ? `[출력 JSON 스키마 - 화재발생보고서 요약형(가~마)]
     cacheCurrentFormFields();
     updateCheckNeededCount();
     scheduleAutoSave();
-    showBanner(`✅ ${isOcc ? '화재발생보고서(가~마)' : '현장조사서(Ⅰ~Ⅷ)'} 초안 작성 완료! [확인 필요] 항목을 보완한 뒤 저장·출력하세요.`);
+    showBanner(`✅ ${(FIRE_FORM_META[currentFireForm] || FIRE_FORM_META.full).label} 초안 작성 완료! [확인 필요] 항목을 보완한 뒤 저장·출력하세요.`);
   } catch (e) {
     showBanner(`❌ 초안 생성 실패: ${e.message}`, true);
   } finally {
@@ -2921,6 +3122,8 @@ async function saveCaseBackToArchive() {
   try {
     cacheCurrentFormFields();
     const sections = activeCase.detail.sections || detail.sections || {};
+    const form2Sections = activeCase.detail.form2Sections || detail.form2Sections || {};
+    const form3Sections = activeCase.detail.form3Sections || detail.form3Sections || {};
     const occurrenceSections = activeCase.detail.occurrenceSections || detail.occurrenceSections || {};
 
     const newTitle = document.getElementById('repTitle').value.trim() || detail.title || '제목 없음';
@@ -2933,7 +3136,8 @@ async function saveCaseBackToArchive() {
       id,
       title: newTitle,
       sections,
-      ...(mode !== 'traffic' ? { fireForm: currentFireForm, occurrenceSections } : {}),
+      ...(mode !== 'traffic' ? { fireForm: currentFireForm, form2Sections, form3Sections, occurrenceSections, damageInfo: getDamageData() } : {}),
+      weatherData: lastFetchedWeatherObj || null,
       savedAt: savedAtIso,
       savedAtStr: savedAtStrVal,
       witnessMemo: {
@@ -2957,6 +3161,10 @@ async function saveCaseBackToArchive() {
     if (savePhotos) {
       updatedDetail.visionPhotos = attachedPhotos.map(({ _sig, ...rest }) => rest);
       if (mode !== 'traffic' && floorplanImg) updatedDetail.floorplanImg = floorplanImg;
+      if (mode !== 'traffic') {
+        updatedDetail.locationImg = locationImg || null;
+        updatedDetail.buildingImg = buildingImg || null;
+      }
     } else {
       updatedDetail.visionPhotoNotes = attachedPhotos.map((p, i) => ({
         index: i + 1,
@@ -3021,6 +3229,46 @@ function buildFullReportHtml(withImages = true, compositeFp = null) {
     ? `<div style="margin:14px 0;text-align:center;"><div style="font-size:12px;font-weight:bold;margin-bottom:6px;">${diagLabel}</div><img src="${imgObj.dataUrl}" style="max-width:100%;border:1px solid #cbd5e1;"></div>`
     : '';
 
+  const mediaHtml = (withImages && mode !== 'traffic' && (locationImg?.dataUrl || buildingImg?.dataUrl))
+    ? `<div style="margin:14px 0;">
+         <div style="font-size:12.5px;font-weight:bold;margin-bottom:6px;">[위치도 및 건물사진]</div>
+         <table style="width:100%;border-collapse:collapse;font-size:12px;text-align:center;">
+           <tr style="background:#f1f5f9;">
+             <th style="border:1px solid #94a3b8;padding:5px;width:50%;">위치도</th>
+             <th style="border:1px solid #94a3b8;padding:5px;width:50%;">건물사진</th>
+           </tr>
+           <tr>
+             <td style="border:1px solid #94a3b8;padding:6px;vertical-align:middle;">${locationImg?.dataUrl ? `<img src="${locationImg.dataUrl}" style="max-width:100%;max-height:220px;">` : '-'}</td>
+             <td style="border:1px solid #94a3b8;padding:6px;vertical-align:middle;">${buildingImg?.dataUrl ? `<img src="${buildingImg.dataUrl}" style="max-width:100%;max-height:220px;">` : '-'}</td>
+           </tr>
+         </table>
+       </div>`
+    : '';
+
+  const weatherTableHtml = (lastFetchedWeatherObj && mode !== 'traffic')
+    ? `<div style="margin:14px 0;">
+         <div style="font-size:12.5px;font-weight:bold;margin-bottom:6px;">[기상 상태] <span style="font-weight:normal;color:#475569;">(${escapeHtml(lastFetchedWeatherObj.refTime || '')})</span></div>
+         <table style="width:100%;border-collapse:collapse;font-size:12px;text-align:center;">
+           <tr style="background:#f1f5f9;">
+             <th style="border:1px solid #94a3b8;padding:5px;">날씨</th>
+             <th style="border:1px solid #94a3b8;padding:5px;">온도</th>
+             <th style="border:1px solid #94a3b8;padding:5px;">습도</th>
+             <th style="border:1px solid #94a3b8;padding:5px;">풍향</th>
+             <th style="border:1px solid #94a3b8;padding:5px;">풍속</th>
+             <th style="border:1px solid #94a3b8;padding:5px;">기상 특보</th>
+           </tr>
+           <tr>
+             <td style="border:1px solid #94a3b8;padding:6px;">${escapeHtml(lastFetchedWeatherObj.sky)}</td>
+             <td style="border:1px solid #94a3b8;padding:6px;">${escapeHtml(lastFetchedWeatherObj.temp)}</td>
+             <td style="border:1px solid #94a3b8;padding:6px;">${escapeHtml(lastFetchedWeatherObj.hum)}</td>
+             <td style="border:1px solid #94a3b8;padding:6px;">${escapeHtml(lastFetchedWeatherObj.windDir)}</td>
+             <td style="border:1px solid #94a3b8;padding:6px;">${escapeHtml(lastFetchedWeatherObj.windSpd)}</td>
+             <td style="border:1px solid #94a3b8;padding:6px;">${escapeHtml(lastFetchedWeatherObj.warning || '해당 없음')}</td>
+           </tr>
+         </table>
+       </div>`
+    : '';
+
   const fpHtml = (withImages && compositeFp?.dataUrl)
     ? `<div style="margin:14px 0;text-align:center;"><div style="font-size:12px;font-weight:bold;margin-bottom:6px;">[현장 평면도 및 촬영 위치(구역 핀)]</div><img src="${compositeFp.dataUrl}" style="max-width:100%;max-height:420px;border:1px solid #94a3b8;"></div>`
     : '';
@@ -3044,7 +3292,7 @@ function buildFullReportHtml(withImages = true, compositeFp = null) {
   return `<div style="font-family:'Malgun Gothic',sans-serif;color:#0f172a;">
     <h2 style="text-align:center;font-size:20px;border-bottom:2.5px solid #1e293b;padding-bottom:8px;">${escapeHtml(title)}</h2>
     <div style="text-align:right;font-size:11.5px;color:#475569;margin-bottom:12px;">출력일시: ${nowStr()}</div>
-    ${secHtml}${fpHtml}${diagHtml}${photosHtml}
+    ${secHtml}${mediaHtml}${weatherTableHtml}${fpHtml}${diagHtml}${photosHtml}
   </div>`;
 }
 
@@ -3120,6 +3368,54 @@ async function downloadDocxWithPhotos() {
         children.push(new Paragraph({ spacing: { after: 65 }, children: [new TextRun({ text: line, font: '맑은 고딕', size: 19 })] }));
       });
     });
+
+    // 위치도 · 건물사진 2열 표 삽입 (화재 전용)
+    if (activeCase.mode !== 'traffic' && (locationImg?.dataUrl || buildingImg?.dataUrl)) {
+      const makeCellImg = (img) => {
+        if (!img?.dataUrl) return [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: '-', font: '맑은 고딕', size: 18 })] })];
+        let w = 250, h = Math.round(w * (img.height / img.width));
+        if (h > 200) { h = 200; w = Math.round(h * (img.width / img.height)); }
+        return [new Paragraph({ alignment: AlignmentType.CENTER, children: [new ImageRun({ data: dataUrlToUint8Array(img.dataUrl), transformation: { width: w, height: h } })] })];
+      };
+      children.push(
+        new Paragraph({ spacing: { before: 180, after: 60 }, children: [new TextRun({ text: '[위치도 및 건물사진]', font: '맑은 고딕', size: 20, bold: true })] }),
+        new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          rows: [
+            new TableRow({ children: [
+              new TableCell({ width: { size: 50, type: WidthType.PERCENTAGE }, shading: { type: ShadingType.CLEAR, fill: 'F1F5F9' }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: '위치도', font: '맑은 고딕', size: 19, bold: true })] })] }),
+              new TableCell({ width: { size: 50, type: WidthType.PERCENTAGE }, shading: { type: ShadingType.CLEAR, fill: 'F1F5F9' }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: '건물사진', font: '맑은 고딕', size: 19, bold: true })] })] })
+            ] }),
+            new TableRow({ children: [
+              new TableCell({ width: { size: 50, type: WidthType.PERCENTAGE }, margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: makeCellImg(locationImg) }),
+              new TableCell({ width: { size: 50, type: WidthType.PERCENTAGE }, margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: makeCellImg(buildingImg) })
+            ] })
+          ]
+        })
+      );
+    }
+
+    // 기상상태 6칸 표 삽입 (화재 전용)
+    if (activeCase.mode !== 'traffic' && lastFetchedWeatherObj) {
+      const wCols = [
+        ['날씨', lastFetchedWeatherObj.sky],
+        ['온도', lastFetchedWeatherObj.temp],
+        ['습도', lastFetchedWeatherObj.hum],
+        ['풍향', lastFetchedWeatherObj.windDir],
+        ['풍속', lastFetchedWeatherObj.windSpd],
+        ['기상 특보', lastFetchedWeatherObj.warning || '해당 없음']
+      ];
+      children.push(
+        new Paragraph({ spacing: { before: 160, after: 60 }, children: [new TextRun({ text: `[기상 상태] (${lastFetchedWeatherObj.refTime || ''})`, font: '맑은 고딕', size: 19, bold: true })] }),
+        new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          rows: [
+            new TableRow({ children: wCols.map(([h]) => new TableCell({ shading: { type: ShadingType.CLEAR, fill: 'F1F5F9' }, margins: { top: 50, bottom: 50, left: 50, right: 50 }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: h, font: '맑은 고딕', size: 18, bold: true })] })] })) }),
+            new TableRow({ children: wCols.map(([, v]) => new TableCell({ margins: { top: 50, bottom: 50, left: 50, right: 50 }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: String(v || ''), font: '맑은 고딕', size: 18 })] })] })) })
+          ]
+        })
+      );
+    }
 
     // 평면도 (핀 합성본) 삽입 (화재 전용)
     if (compositeFp?.dataUrl) {
