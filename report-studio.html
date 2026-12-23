@@ -591,9 +591,10 @@
             <span style="font-size:11.5px; color:var(--muted);">※ 워드(.docx)·인쇄 출력 시 [위치도 | 건물사진] 표로 자동 배치</span>
           </div>
 
-          <!-- 완진시각 · 재산피해(부동산·동산) 입력 바 -->
+          <!-- 초진·완진시각 · 재산피해(부동산·동산) 입력 바 -->
           <div id="damageBar" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:9px 12px; margin-bottom:12px; font-size:12px;">
-            <span style="font-weight:800; color:var(--navy);">💰 완진 · 재산피해:</span>
+            <span style="font-weight:800; color:var(--navy);">💰 초진·완진 · 재산피해:</span>
+            <label style="display:inline-flex; align-items:center; gap:4px;">초진<span style="color:var(--muted); font-size:11px;">(선택)</span> <input type="time" id="dmgInitial" style="padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;" oninput="updateDamageSummary(); scheduleAutoSave();"></label>
             <label style="display:inline-flex; align-items:center; gap:4px;">완진 <input type="time" id="dmgExtinguished" style="padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;" oninput="updateDamageSummary(); scheduleAutoSave();"></label>
             <label style="display:inline-flex; align-items:center; gap:4px;">부동산 <input type="number" min="0" id="dmgReal" placeholder="천원" style="width:76px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;" oninput="updateDamageSummary(); scheduleAutoSave();">천원</label>
             <label style="display:inline-flex; align-items:center; gap:4px;">동산 <input type="number" min="0" id="dmgMovable" placeholder="천원" style="width:76px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;" oninput="updateDamageSummary(); scheduleAutoSave();">천원</label>
@@ -1816,14 +1817,17 @@ function renderMediaSlots() {
 function getDamageData() {
   const real = Math.max(0, parseInt(document.getElementById('dmgReal')?.value || '0', 10) || 0);
   const movable = Math.max(0, parseInt(document.getElementById('dmgMovable')?.value || '0', 10) || 0);
+  const initial = (document.getElementById('dmgInitial')?.value || '').trim();
   const extinguished = (document.getElementById('dmgExtinguished')?.value || '').trim();
-  return { extinguished, real, movable };
+  return { initial, extinguished, real, movable };
 }
 
 function setDamageData(d) {
+  const initEl = document.getElementById('dmgInitial');
   const extEl = document.getElementById('dmgExtinguished');
   const realEl = document.getElementById('dmgReal');
   const movEl = document.getElementById('dmgMovable');
+  if (initEl) initEl.value = d?.initial || '';
   if (extEl) extEl.value = d?.extinguished || '';
   if (realEl) realEl.value = d?.real ? d.real : '';
   if (movEl) movEl.value = d?.movable ? d.movable : '';
@@ -1834,7 +1838,13 @@ function getDamageSummaryText() {
   const d = getDamageData();
   const total = d.real + d.movable;
   const lines = [];
-  if (d.extinguished) lines.push(`○ 완진시각: ${d.extinguished}`);
+  if (d.initial && d.extinguished) {
+    lines.push(`○ 초진·완진시각: 초진 ${d.initial} / 완진 ${d.extinguished}`);
+  } else if (d.extinguished) {
+    lines.push(`○ 완진시각: ${d.extinguished}`);
+  } else if (d.initial) {
+    lines.push(`○ 초진시각: ${d.initial}`);
+  }
   if (total > 0) {
     lines.push(`○ 재산피해: ${total.toLocaleString()}천원(부동산 ${d.real.toLocaleString()}천원, 동산 ${d.movable.toLocaleString()}천원)`);
   }
@@ -1847,7 +1857,7 @@ function updateDamageSummary() {
   const sumEl = document.getElementById('damageSummaryText');
   const btn = document.getElementById('btnApplyDamage');
   if (sumEl) sumEl.textContent = `계 ${total.toLocaleString()}천원`;
-  if (btn) btn.style.display = (total > 0 || d.extinguished) ? 'inline-block' : 'none';
+  if (btn) btn.style.display = (total > 0 || d.initial || d.extinguished) ? 'inline-block' : 'none';
 }
 
 function applyDamageToReport() {
@@ -1858,8 +1868,8 @@ function applyDamageToReport() {
   const el = document.getElementById(`rep_${targetKey}`);
   if (!el) return;
 
-  if (/○ 완진시각:[^\n]*(\n○ 재산피해:[^\n]*)?/.test(el.value)) {
-    el.value = el.value.replace(/○ 완진시각:[^\n]*(\n○ 재산피해:[^\n]*)?/, text);
+  if (/○ (?:초진·완진시각|초진시각|완진시각):[^\n]*(\n○ 재산피해:[^\n]*)?/.test(el.value)) {
+    el.value = el.value.replace(/○ (?:초진·완진시각|초진시각|완진시각):[^\n]*(\n○ 재산피해:[^\n]*)?/, text);
   } else if (/○ 재산피해:[^\n]*/.test(el.value)) {
     el.value = el.value.replace(/○ 재산피해:[^\n]*/, text);
   } else {
@@ -1868,7 +1878,7 @@ function applyDamageToReport() {
   cacheCurrentFormFields();
   updateCheckNeededCount();
   scheduleAutoSave();
-  showBanner('✅ 완진시각·재산피해 내역을 보고서에 반영했습니다.');
+  showBanner('✅ 초진·완진시각 및 재산피해 내역을 보고서에 반영했습니다.');
 }
 
 // ===== 텍스트 자동 임시저장 (localStorage) =====
