@@ -1633,6 +1633,8 @@ function setMobilizationData(data) {
 
 function getMobilizationSummaryText() {
   const m = getMobilizationData();
+
+  // 인원: 기관별 개별 표기 (소방, 경찰, 도시가스, 한전, 구청, 기타)
   const pParts = [];
   let pTotal = 0;
   MOB_PEOPLE.forEach(item => {
@@ -1640,29 +1642,31 @@ function getMobilizationSummaryText() {
     if (n > 0) { pTotal += n; pParts.push(`${item.label} ${n}`); }
   });
 
-  const fvParts = [];
-  let fvTotal = 0;
-  MOB_FIRE_VEH.forEach(item => {
-    const n = m.fireVeh[item.key] || 0;
-    if (n > 0) { fvTotal += n; fvParts.push(`${item.label} ${n}`); }
-  });
+  // 장비: 펌프·탱크·고가·굴절·구조·구급만 개별 표기, 나머지(특수·지휘·소방기타·유관기관)는 모두 '기타'로 합산
+  const fv = m.fireVeh;
+  const ov = m.otherVeh;
+  const pump = fv.pump || 0;
+  const tank = fv.tank || 0;
+  const high = (fv.ladder || 0) + (fv.art || 0);
+  const rescue = fv.rescue || 0;
+  const amb = fv.amb || 0;
+  const etc = (fv.spec || 0) + (fv.cmd || 0) + (fv.etc || 0)
+            + (ov.police || 0) + (ov.gas || 0) + (ov.kepco || 0) + (ov.gu || 0) + (ov.etc || 0);
 
-  const ovParts = [];
-  let ovTotal = 0;
-  MOB_OTHER_VEH.forEach(item => {
-    const n = m.otherVeh[item.key] || 0;
-    if (n > 0) { ovTotal += n; ovParts.push(`${item.label} ${n}`); }
-  });
+  const vParts = [];
+  if (pump > 0) vParts.push(`펌프 ${pump}`);
+  if (tank > 0) vParts.push(`탱크 ${tank}`);
+  if (high > 0) vParts.push(`고가·굴절 ${high}`);
+  if (rescue > 0) vParts.push(`구조 ${rescue}`);
+  if (amb > 0) vParts.push(`구급 ${amb}`);
+  if (etc > 0) vParts.push(`기타 ${etc}`);
+  const vTotal = pump + tank + high + rescue + amb + etc;
 
-  const vTotal = fvTotal + ovTotal;
   if (pTotal === 0 && vTotal === 0) return '';
 
-  const pText = pTotal > 0 ? `인원 총 ${pTotal}명(${pParts.join(', ')})` : '인원 0명';
-  const vDetail = [];
-  if (fvTotal > 0) vDetail.push(`소방 ${fvTotal}[${fvParts.join(', ')}]`);
-  if (ovParts.length) vDetail.push(ovParts.join(', '));
-  const vText = vTotal > 0 ? `차량 총 ${vTotal}대(${vDetail.join(', ')})` : '차량 0대';
-  return `${pText} / ${vText}`;
+  const pText = pTotal > 0 ? `○ 인원: ${pTotal}명(${pParts.join(', ')})` : '○ 인원: 0명';
+  const vText = vTotal > 0 ? `○ 장비: ${vTotal}대(${vParts.join(', ')})` : '○ 장비: 0대';
+  return `${pText}\n${vText}`;
 }
 
 function updateMobSummary() {
@@ -1680,16 +1684,17 @@ function applyMobilizationToReport() {
   const el = document.getElementById(`rep_${targetKey}`);
   if (!el) return;
 
-  const line = `○ 동원 현황: ${text}`;
-  if (/○ 동원 현황:[^\n]*/.test(el.value)) {
-    el.value = el.value.replace(/○ 동원 현황:[^\n]*/, line);
+  if (/○ 인원:[^\n]*\n○ 장비:[^\n]*/.test(el.value)) {
+    el.value = el.value.replace(/○ 인원:[^\n]*\n○ 장비:[^\n]*/, text);
+  } else if (/○ 동원 현황:[^\n]*/.test(el.value)) {
+    el.value = el.value.replace(/○ 동원 현황:[^\n]*/, text);
   } else {
-    el.value = el.value.trim() ? `${el.value.trim()}\n${line}` : line;
+    el.value = el.value.trim() ? `${el.value.trim()}\n${text}` : text;
   }
   cacheCurrentFormFields();
   updateCheckNeededCount();
   scheduleAutoSave();
-  showBanner('✅ 동원 인원·차량 현황을 보고서에 반영했습니다.');
+  showBanner('✅ 동원 인원·장비 현황을 조사서 양식으로 반영했습니다.');
 }
 
 // ===== 텍스트 자동 임시저장 (localStorage) =====
