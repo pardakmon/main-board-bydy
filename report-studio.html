@@ -106,14 +106,21 @@
   .sidebar { position: sticky; top: 76px; max-height: calc(100vh - 96px); display: flex; flex-direction: column; }
   @media (max-width: 960px) { .sidebar { position: static; max-height: none; } }
 
-  .mode-tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; margin-bottom: 10px; }
+  .mode-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 10px; }
   .mode-tab {
     background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;
-    padding: 9px 4px; font-size: 12px; border-radius: 10px; white-space: nowrap;
+    padding: 9px 2px; font-size: 11.5px; border-radius: 10px; white-space: nowrap;
   }
   .mode-tab.active.apt { background: #fff7ed; color: #c2410c; border-color: #fdba74; }
   .mode-tab.active.general { background: var(--teal-soft); color: var(--teal); border-color: #5eead4; }
   .mode-tab.active.traffic { background: #eff6ff; color: #1d4ed8; border-color: #93c5fd; }
+  .mode-tab.active.false { background: #fef2f2; color: #b91c1c; border-color: #fca5a5; }
+  .false-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .false-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .false-grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  @media (max-width: 760px) {
+    .false-grid, .false-grid-3, .false-grid-5 { grid-template-columns: 1fr 1fr; }
+  }
 
   .archive-list { overflow-y: auto; flex: 1; padding-right: 2px; margin-top: 8px; max-height: 58vh; }
   .archive-item {
@@ -340,12 +347,16 @@
         <span id="archiveCountBadge" style="font-size:12px; color:var(--primary);">0건</span>
       </div>
       <div class="mode-tabs">
-        <button type="button" class="mode-tab active apt" id="tabApt" onclick="switchMode('apt')">🏢 공동주택</button>
+        <button type="button" class="mode-tab active apt" id="tabApt" onclick="switchMode('apt')">🏢 공동</button>
         <button type="button" class="mode-tab general" id="tabGeneral" onclick="switchMode('general')">🔥 일반</button>
-        <button type="button" class="mode-tab traffic" id="tabTraffic" onclick="switchMode('traffic')">🚗 교통사고</button>
+        <button type="button" class="mode-tab traffic" id="tabTraffic" onclick="switchMode('traffic')">🚗 교통</button>
+        <button type="button" class="mode-tab false" id="tabFalse" onclick="switchMode('false')">🚨 오인</button>
       </div>
       <div id="newGeneralBtnWrap" style="display:none; margin-bottom:8px;">
         <button type="button" class="teal" style="width:100%; padding:10px; font-size:13px;" onclick="createNewGeneralCase()">➕ 새 일반 화재 사건 시작</button>
+      </div>
+      <div id="newFalseBtnWrap" style="display:none; margin-bottom:8px;">
+        <button type="button" style="width:100%; padding:10px; font-size:13px; background:#dc2626;" onclick="createNewFalseCase()">➕ 새 오인보고서 작성</button>
       </div>
       <div class="field" style="margin-bottom:6px;">
         <input type="text" id="archiveSearch" placeholder="제목, 대상물/장소, 번호, 작성자 검색..." oninput="renderArchiveList()" style="padding:9px 10px; font-size:13px;">
@@ -687,6 +698,187 @@
           <button type="button" onclick="printFullReport()">🖨️ 전체 인쇄 / PDF</button>
         </div>
       </div>
+            <!-- 🚨 오인보고서 전용 워크스페이스 -->
+      <div id="falseWorkspace" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+          <div>
+            <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px;">
+              <span class="badge warn">🚨 소방활동(오인)상황보고서</span>
+              <span id="falseSavedAt" style="font-size:11.5px; color:var(--muted);"></span>
+            </div>
+            <h2 id="falseCaseHeading" style="margin:0; font-size:20px; color:var(--navy);">새 오인보고서</h2>
+          </div>
+          <button type="button" class="success" id="btnSaveFalse" onclick="saveFalseReport()">☁️ 오인 보관함 저장</button>
+        </div>
+
+        <div id="falseBanner" class="status-banner"></div>
+
+        <!-- 기본 문서 정보 -->
+        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px; padding:14px; margin-bottom:12px;">
+          <div class="false-grid-3">
+            <div class="field" style="margin-bottom:8px;">
+              <label>오인번호 (NO: 2026-OOO)</label>
+              <input type="text" id="fl_no" placeholder="예: 249">
+            </div>
+            <div class="field" style="margin-bottom:8px;">
+              <label>관할 안전센터</label>
+              <select id="fl_center" onchange="autoFillFalseCenterLeader()">
+                <option value="여의도">여의도안전센터</option>
+                <option value="신길">신길안전센터</option>
+                <option value="당산">당산안전센터</option>
+                <option value="대림">대림안전센터</option>
+                <option value="영등포">영등포안전센터</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:8px;">
+              <label>센터장</label>
+              <input type="text" id="fl_centerLeader" placeholder="예: 소방경 이호영">
+            </div>
+          </div>
+          <div class="false-grid-3">
+            <div class="field" style="margin-bottom:0;">
+              <label>문서 시행번호 (선택)</label>
+              <input type="text" id="fl_docNo" placeholder="예: 현장대응단-10727">
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>재난조사팀장</label>
+              <input type="text" id="fl_teamLeader" value="이현주">
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>현장대응단장</label>
+              <input type="text" id="fl_chief" value="오준석">
+            </div>
+          </div>
+        </div>
+
+        <!-- 발생일시 및 활동 시각 -->
+        <div style="background:#fff; border:1px solid #cbd5e1; border-radius:12px; padding:14px; margin-bottom:12px;">
+          <div style="font-size:13px; font-weight:800; color:var(--navy); margin-bottom:8px;">🕒 발생일시 및 출동 시각</div>
+          <div class="false-grid" style="margin-bottom:10px;">
+            <div class="field" style="margin-bottom:0;">
+              <label>발생일자</label>
+              <input type="date" id="fl_date">
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>반별 / 담당자</label>
+              <div style="display:flex; gap:6px;">
+                <select id="fl_team" style="width:95px;">
+                  <option value="1팀">1팀</option>
+                  <option value="2팀" selected>2팀</option>
+                  <option value="3팀">3팀</option>
+                </select>
+                <input type="text" id="fl_author" value="김도율" style="flex:1;">
+              </div>
+            </div>
+          </div>
+          <div class="false-grid-5">
+            <div class="field" style="margin-bottom:0;"><label>접수(출동)</label><input type="text" id="fl_tRecv" maxlength="5" placeholder="18:51" oninput="formatTime24(this)" onblur="normalizeTime24(this)"></div>
+            <div class="field" style="margin-bottom:0;"><label>출동</label><input type="text" id="fl_tOut" maxlength="5" placeholder="18:52" oninput="formatTime24(this)" onblur="normalizeTime24(this)"></div>
+            <div class="field" style="margin-bottom:0;"><label>도착</label><input type="text" id="fl_tArr" maxlength="5" placeholder="18:57" oninput="formatTime24(this)" onblur="normalizeTime24(this)"></div>
+            <div class="field" style="margin-bottom:0;"><label>오인</label><input type="text" id="fl_tFalse" maxlength="5" placeholder="19:07" oninput="formatTime24(this)" onblur="normalizeTime24(this)"></div>
+            <div class="field" style="margin-bottom:0;"><label>귀서(종료)</label><input type="text" id="fl_tRet" maxlength="5" placeholder="19:30" oninput="formatTime24(this)" onblur="normalizeTime24(this)"></div>
+          </div>
+        </div>
+
+        <!-- 장소 / 대상 / 건물구조 -->
+        <div style="background:#fff; border:1px solid #cbd5e1; border-radius:12px; padding:14px; margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+            <span style="font-size:13px; font-weight:800; color:var(--navy);">📍 장소 · 대상 · 건물구조</span>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="small secondary" onclick="openPostcodeForFalse()">🔍 주소 검색</button>
+              <button type="button" class="small secondary" onclick="setFalseVehicleMode()">🚗 차량 건(구조 해당없음)</button>
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:8px;">
+            <label>장소 (도로명 + 지번)</label>
+            <input type="text" id="fl_addr" placeholder="예: 서울시 영등포구 여의대로 128 (여의도동 20)">
+          </div>
+          <div class="false-grid-3">
+            <div class="field" style="margin-bottom:0;">
+              <label>대상 (건물명·호실 / 차량·번호)</label>
+              <input type="text" id="fl_target" placeholder="예: LG트윈타워 동관">
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>화재장소(대상구분 · 엑셀용)</label>
+              <input type="text" id="fl_placeType" placeholder="예: 공동주택, 일반업무, 자동차">
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>건물구조</label>
+              <input type="text" id="fl_struct" placeholder="예: 철근콘크리트조 13/3 연면적 99439㎡">
+            </div>
+          </div>
+        </div>
+
+        <!-- 신고자 / 관계자 -->
+        <div style="background:#fff; border:1px solid #cbd5e1; border-radius:12px; padding:14px; margin-bottom:12px;">
+          <div class="false-grid">
+            <div class="field" style="margin-bottom:0;">
+              <label>신고자</label>
+              <input type="text" id="fl_reporter" placeholder="예: 홍길동(남, 89.4.10. 010-0000-0000) / 미상">
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>관계자</label>
+              <input type="text" id="fl_owner" placeholder="예: 김철수(남, 보안반장 010-0000-0000)">
+            </div>
+          </div>
+        </div>
+
+        <!-- 오인원인 (9종) & 개요 + AI 정리 -->
+        <div style="background:#fef2f2; border:1.5px solid #fca5a5; border-radius:12px; padding:14px; margin-bottom:12px;">
+          <div class="false-grid" style="margin-bottom:10px;">
+            <div class="field" style="margin-bottom:0;">
+              <label style="color:#b91c1c;">오인원인 (엑셀 9종 고정)</label>
+              <select id="fl_cause">
+                <option value="자동화재속보설비">자동화재속보설비</option>
+                <option value="연기" selected>연기</option>
+                <option value="타는 냄새">타는 냄새</option>
+                <option value="연막소독">연막소독</option>
+                <option value="불빛반사">불빛반사</option>
+                <option value="비상경보오동작">비상경보오동작</option>
+                <option value="방화기도">방화기도</option>
+                <option value="연통, 온돌">연통, 온돌</option>
+                <option value="기타">기타</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label style="color:#b91c1c;">감지기종류 (해당 시 · 엑셀용)</label>
+              <input type="text" id="fl_detector" placeholder="예: 광전식, 정온식 (미해당 시 비움)">
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <label style="margin:0; color:#b91c1c;">개요 (오인내용)</label>
+              <button type="button" class="small accent" id="btnFalseAi" onclick="polishFalseSummaryWithAI()">✨ AI 문장 다듬기</button>
+            </div>
+            <textarea id="fl_summary" rows="3" placeholder="대충 메모만 적고 [✨ AI 문장 다듬기]를 누르세요.&#10;예: 행인이 옥상 연기·빛 반짝인다고 신고, 가보니 보일러 설비 수증기, 특이사항 없음"></textarea>
+          </div>
+        </div>
+
+        <!-- 출동소방력 및 비고 -->
+        <div style="background:#fff; border:1px solid #cbd5e1; border-radius:12px; padding:14px; margin-bottom:12px;">
+          <div style="font-size:13px; font-weight:800; color:var(--navy); margin-bottom:8px;">🚒 출동소방력 · 비고 (합계 자동 계산)</div>
+          <div class="false-grid-5" style="margin-bottom:8px;">
+            <div class="field" style="margin-bottom:0;"><label>소방 인원</label><input type="number" min="0" id="fl_pFire" placeholder="0" oninput="updateFalseForcePreview()"></div>
+            <div class="field" style="margin-bottom:0;"><label>경찰 인원</label><input type="number" min="0" id="fl_pPol" placeholder="0" oninput="updateFalseForcePreview()"></div>
+            <div class="field" style="margin-bottom:0;"><label>소방 차량</label><input type="number" min="0" id="fl_vFire" placeholder="0" oninput="updateFalseForcePreview()"></div>
+            <div class="field" style="margin-bottom:0;"><label>경찰 차량</label><input type="number" min="0" id="fl_vPol" placeholder="0" oninput="updateFalseForcePreview()"></div>
+            <div class="field" style="margin-bottom:0;"><label>관할 지구대</label><input type="text" id="fl_polUnit" placeholder="여의도지구대" oninput="updateFalseForcePreview()"></div>
+          </div>
+          <div id="fl_forcePreview" style="font-size:12px; color:#0f766e; font-weight:700; margin-bottom:8px;">인원: 0명 / 차량: 0대</div>
+          <div class="field" style="margin-bottom:0;">
+            <label>비고 (직접 수정 가능)</label>
+            <input type="text" id="fl_note" placeholder="예: ※ 여의도지구대 6명 현장 출동함">
+          </div>
+        </div>
+
+        <!-- 하단 출력 바 -->
+        <div class="export-bar">
+          <button type="button" class="teal" onclick="copyFalseExcelRow()" style="margin-right:auto;">📊 엑셀 대장 한 줄 복사</button>
+          <button type="button" class="secondary" onclick="copyFalseReportHtml()">📋 HWP 서식 복사</button>
+          <button type="button" class="success" onclick="downloadFalseDocx()">📥 워드(.docx) 저장</button>
+          <button type="button" onclick="printFalseReport()">🖨️ 인쇄 / PDF</button>
+        </div>
+      </div>
     </section>
   </main>
 </div>
@@ -724,8 +916,8 @@ const trafficDb = trafficApp.database();
 // 상태 변수
 let currentMode = 'apt'; // 'apt' | 'general' | 'traffic'
 let authReady = { apt: false, traffic: false };
-let archiveCache = { apt: [], general: [], traffic: [] };
-let activeCase = null; // { mode, id, detail }
+let archiveCache = { apt: [], general: [], traffic: [], false: [] };
+let activeCase = null;
 let attachedPhotos = []; // [{ id, dataUrl, width, height, title, description, vulnerability, analyzed, pinId }]
 
 // 평면도 & 핀 상태 (공동주택 · 일반 화재용)
@@ -1000,7 +1192,9 @@ function switchMode(mode) {
   document.getElementById('tabApt').classList.toggle('active', mode === 'apt');
   document.getElementById('tabGeneral').classList.toggle('active', mode === 'general');
   document.getElementById('tabTraffic').classList.toggle('active', mode === 'traffic');
+  document.getElementById('tabFalse').classList.toggle('active', mode === 'false');
   document.getElementById('newGeneralBtnWrap').style.display = (mode === 'general') ? 'block' : 'none';
+  document.getElementById('newFalseBtnWrap').style.display = (mode === 'false') ? 'block' : 'none';
   renderArchiveList();
   if (!archiveCache[mode].length) refreshArchiveList();
 }
@@ -1023,7 +1217,9 @@ async function refreshArchiveList() {
       ? 'apt_reports_index'
       : mode === 'general'
         ? 'general_reports_index'
-        : 'traffic_reports_index';
+        : mode === 'false'
+          ? 'false_reports_index'
+          : 'traffic_reports_index';
     const user = mode === 'traffic' ? trafficAuth.currentUser : aptAuth.currentUser;
     if (!user) return [];
     const snap = await db.ref(path).orderByChild('savedAt').once('value');
@@ -1032,14 +1228,16 @@ async function refreshArchiveList() {
   };
 
   try {
-    const [aptItems, genItems, trItems] = await Promise.all([
+    const [aptItems, genItems, trItems, flItems] = await Promise.all([
       loadOne('apt').catch(() => []),
       loadOne('general').catch(() => []),
-      loadOne('traffic').catch(() => [])
+      loadOne('traffic').catch(() => []),
+      loadOne('false').catch(() => [])
     ]);
     archiveCache.apt = aptItems;
     archiveCache.general = genItems;
     archiveCache.traffic = trItems;
+    archiveCache.false = flItems;
     renderArchiveList();
   } catch (e) {
     listEl.innerHTML = `<div class="empty-state" style="color:var(--red);">보관함 조회 실패<br><small>${escapeHtml(e.message)}</small></div>`;
@@ -1079,6 +1277,9 @@ function renderArchiveList() {
     } else if (currentMode === 'general') {
       meta = `작성: ${escapeHtml(item.authorName||'-')} · 구역 핀 ${item.pinCount||0}개`;
       badges = `<span class="badge teal">🔥 일반</span>${item.hasFloorplan ? '<span class="badge info">🗺️ 평면도</span>' : ''}`;
+    } else if (currentMode === 'false') {
+      meta = `출동: ${escapeHtml(item.dispatchTime||'-')} · 관할: ${escapeHtml(item.center||'-')} · 담당: ${escapeHtml(item.authorName||'-')}`;
+      badges = `<span class="badge warn">🚨 NO.${escapeHtml(item.falseNo||'-')}</span><span class="badge info">${escapeHtml(item.cause||'기타')}</span>`;
     } else {
       meta = `신고: ${escapeHtml(item.dispatchTime||'-')} · 작성: ${escapeHtml(item.authorName||'-')}`;
       badges = `<span class="badge info">🚗 ${item.totalVehicles||0}대/${item.totalPersons||0}명</span><span class="badge warn">중상 ${item.severeCount||0} · 경상 ${item.mildCount||0}</span>`;
@@ -1111,14 +1312,18 @@ async function deleteArchiveCase(mode, reportId) {
     ? 'apt_reports_index'
     : mode === 'general'
       ? 'general_reports_index'
-      : 'traffic_reports_index';
+      : mode === 'false'
+        ? 'false_reports_index'
+        : 'traffic_reports_index';
   const detPath = mode === 'apt'
     ? 'apt_reports_detail'
     : mode === 'general'
       ? 'general_reports_detail'
-      : 'traffic_reports_detail';
+      : mode === 'false'
+        ? 'false_reports_detail'
+        : 'traffic_reports_detail';
 
-  const modeLabel = mode === 'apt' ? '공동주택' : (mode === 'general' ? '일반 화재' : '교통사고');
+  const modeLabel = mode === 'apt' ? '공동주택' : (mode === 'general' ? '일반 화재' : (mode === 'false' ? '오인보고서' : '교통사고'));
   const target = (archiveCache[mode] || []).find(item => item.id === reportId);
   const titleText = target?.title || target?.bldgName || target?.accidentName || reportId;
 
@@ -1141,7 +1346,9 @@ async function deleteArchiveCase(mode, reportId) {
       floorplanImg = null;
       floorplanPins = [];
       selectedPinId = null;
+      activeFalseCase = null;
       document.getElementById('activeWorkspace').style.display = 'none';
+      document.getElementById('falseWorkspace').style.display = 'none';
       document.getElementById('emptyWorkspace').style.display = 'block';
     }
 
@@ -1218,6 +1425,7 @@ function openCaseIntoWorkspace(mode, reportId, detail) {
   selectedPinId = floorplanPins.length ? floorplanPins[0].id : null;
 
   document.getElementById('emptyWorkspace').style.display = 'none';
+  document.getElementById('falseWorkspace').style.display = 'none';
   document.getElementById('activeWorkspace').style.display = 'block';
 
   const isTraffic = mode === 'traffic';
@@ -3319,6 +3527,346 @@ ${JSON.stringify({ updatedSummary: '새로 반영된 내용 한 줄 요약', tit
     btn.disabled = false;
     btn.textContent = origText;
   }
+}
+
+  // ===== 🚨 오인보고서 생성기 (저장 · AI 다듬기 · 엑셀 한 줄 복사 · HWP · DOCX) =====
+let activeFalseCase = null;
+
+const CENTER_LEADERS = {
+  '여의도': '소방경 이호영',
+  '신길': '소방경 양병일',
+  '당산': '소방경 김진국',
+  '대림': '소방경 조성현',
+  '영등포': '소방경 신동흠'
+};
+
+function autoFillFalseCenterLeader() {
+  const center = document.getElementById('fl_center').value;
+  document.getElementById('fl_centerLeader').value = CENTER_LEADERS[center] || '';
+}
+
+function getKoreanDay(dateStr) {
+  if (!dateStr) return '';
+  const d = new Date(`${dateStr}T00:00:00`);
+  return ['일', '월', '화', '수', '목', '금', '토'][d.getDay()] || '';
+}
+
+function showFalseBanner(msg, isErr = false) {
+  const el = document.getElementById('falseBanner');
+  if (!el) return;
+  el.textContent = msg;
+  el.style.display = 'block';
+  el.style.background = isErr ? '#fef2f2' : '#eff6ff';
+  el.style.color = isErr ? '#b91c1c' : '#1d4ed8';
+  el.style.borderColor = isErr ? '#fca5a5' : '#bfdbfe';
+}
+
+function setFalseVehicleMode() {
+  document.getElementById('fl_struct').value = '해당없음';
+  if (!document.getElementById('fl_placeType').value) {
+    document.getElementById('fl_placeType').value = '자동차';
+  }
+}
+
+function openPostcodeForFalse() {
+  if (typeof daum === 'undefined' || !daum.Postcode) return alert('주소 검색 스크립트를 불러오지 못했습니다.');
+  new daum.Postcode({
+    oncomplete: (data) => {
+      const road = data.roadAddress || '';
+      const jibun = data.autoJibunAddress || data.jibunAddress || '';
+      const shortJibun = jibun.replace(/^서울(특별시)?\s*\S+구\s*/, '');
+      document.getElementById('fl_addr').value = shortJibun ? `${road} (${shortJibun})` : road;
+    }
+  }).open();
+}
+
+function updateFalseForcePreview() {
+  const pF = parseInt(document.getElementById('fl_pFire').value || '0', 10) || 0;
+  const pP = parseInt(document.getElementById('fl_pPol').value || '0', 10) || 0;
+  const vF = parseInt(document.getElementById('fl_vFire').value || '0', 10) || 0;
+  const vP = parseInt(document.getElementById('fl_vPol').value || '0', 10) || 0;
+  const polUnit = document.getElementById('fl_polUnit').value.trim();
+
+  const pTot = pF + pP;
+  const vTot = vF + vP;
+  const pParts = [];
+  if (pF > 0) pParts.push(`소방 ${pF}명`);
+  if (pP > 0) pParts.push(`경찰 ${pP}명`);
+  const vParts = [];
+  if (vF > 0) vParts.push(`소방 ${vF}대`);
+  if (vP > 0) vParts.push(`경찰 ${vP}대`);
+
+  const pLine = `인원: ${pTot}명${pParts.length ? `(${pParts.join(', ')})` : ''}`;
+  const vLine = `차량: ${vTot}대${vParts.length ? `(${vParts.join(', ')})` : ''}`;
+  document.getElementById('fl_forcePreview').textContent = `${pLine} / ${vLine}`;
+
+  if (polUnit && pP > 0 && !document.getElementById('fl_note').value.trim()) {
+    document.getElementById('fl_note').value = `※ ${polUnit} ${pP}명 현장 출동함`;
+  }
+}
+
+function collectFalseData() {
+  const dateStr = document.getElementById('fl_date').value || '';
+  const day = getKoreanDay(dateStr);
+  const pF = parseInt(document.getElementById('fl_pFire').value || '0', 10) || 0;
+  const pP = parseInt(document.getElementById('fl_pPol').value || '0', 10) || 0;
+  const vF = parseInt(document.getElementById('fl_vFire').value || '0', 10) || 0;
+  const vP = parseInt(document.getElementById('fl_vPol').value || '0', 10) || 0;
+  return {
+    falseNo: document.getElementById('fl_no').value.trim(),
+    center: document.getElementById('fl_center').value,
+    centerLeader: document.getElementById('fl_centerLeader').value.trim(),
+    docNo: document.getElementById('fl_docNo').value.trim(),
+    teamLeader: document.getElementById('fl_teamLeader').value.trim(),
+    chief: document.getElementById('fl_chief').value.trim(),
+    date: dateStr,
+    day,
+    tRecv: document.getElementById('fl_tRecv').value.trim(),
+    tOut: document.getElementById('fl_tOut').value.trim(),
+    tArr: document.getElementById('fl_tArr').value.trim(),
+    tFalse: document.getElementById('fl_tFalse').value.trim(),
+    tRet: document.getElementById('fl_tRet').value.trim(),
+    addr: document.getElementById('fl_addr').value.trim(),
+    target: document.getElementById('fl_target').value.trim(),
+    placeType: document.getElementById('fl_placeType').value.trim(),
+    struct: document.getElementById('fl_struct').value.trim(),
+    reporter: document.getElementById('fl_reporter').value.trim(),
+    owner: document.getElementById('fl_owner').value.trim(),
+    cause: document.getElementById('fl_cause').value,
+    detector: document.getElementById('fl_detector').value.trim(),
+    summary: document.getElementById('fl_summary').value.trim(),
+    pFire: pF, pPol: pP, vFire: vF, vPol: vP,
+    polUnit: document.getElementById('fl_polUnit').value.trim(),
+    note: document.getElementById('fl_note').value.trim(),
+    team: document.getElementById('fl_team').value,
+    author: document.getElementById('fl_author').value.trim() || '김도율'
+  };
+}
+
+function createNewFalseCase() {
+  const d = new Date();
+  const dateStr = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const stamp = `${dateStr.replace(/-/g,'')}_${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}`;
+  const newId = `fls_${stamp}_${Math.random().toString(36).slice(2,5)}`;
+  const nextNo = String((archiveCache.false?.length || 0) + 249);
+
+  openFalseWorkspace(newId, {
+    id: newId, falseNo: nextNo, center: '여의도', centerLeader: CENTER_LEADERS['여의도'],
+    teamLeader: '이현주', chief: '오준석', date: dateStr, cause: '연기',
+    team: '2팀', author: '김도율', savedAtStr: '미저장 (신규)'
+  });
+}
+
+function openFalseWorkspace(id, d) {
+  activeCase = { mode: 'false', id, detail: d };
+  activeFalseCase = { id, detail: d };
+  document.getElementById('emptyWorkspace').style.display = 'none';
+  document.getElementById('activeWorkspace').style.display = 'none';
+  document.getElementById('falseWorkspace').style.display = 'block';
+
+  const set = (elId, val) => { const el = document.getElementById(elId); if (el) el.value = val ?? ''; };
+  set('fl_no', d.falseNo); set('fl_center', d.center || '여의도'); set('fl_centerLeader', d.centerLeader);
+  set('fl_docNo', d.docNo); set('fl_teamLeader', d.teamLeader || '이현주'); set('fl_chief', d.chief || '오준석');
+  set('fl_date', d.date); set('fl_team', d.team || '2팀'); set('fl_author', d.author || '김도율');
+  set('fl_tRecv', d.tRecv); set('fl_tOut', d.tOut); set('fl_tArr', d.tArr); set('fl_tFalse', d.tFalse); set('fl_tRet', d.tRet);
+  set('fl_addr', d.addr); set('fl_target', d.target); set('fl_placeType', d.placeType); set('fl_struct', d.struct);
+  set('fl_reporter', d.reporter); set('fl_owner', d.owner); set('fl_cause', d.cause || '연기'); set('fl_detector', d.detector);
+  set('fl_summary', d.summary); set('fl_pFire', d.pFire || ''); set('fl_pPol', d.pPol || '');
+  set('fl_vFire', d.vFire || ''); set('fl_vPol', d.vPol || ''); set('fl_polUnit', d.polUnit); set('fl_note', d.note);
+
+  document.getElementById('falseCaseHeading').textContent = `소방활동(오인)상황보고서-${d.falseNo || '신규'}`;
+  document.getElementById('falseSavedAt').textContent = `마지막 저장: ${d.savedAtStr || '-'}`;
+  updateFalseForcePreview();
+  renderArchiveList();
+}
+
+// loadCaseDetail에서 mode === 'false'일 때 openFalseWorkspace로 연결
+const _origLoadCaseDetail = loadCaseDetail;
+loadCaseDetail = async function(mode, reportId) {
+  if (mode !== 'false') return _origLoadCaseDetail(mode, reportId);
+  if (!aptAuth.currentUser) return alert('먼저 로그인해 주세요.');
+  try {
+    const snap = await aptDb.ref(`false_reports_detail/${reportId}`).once('value');
+    const detail = snap.val();
+    if (!detail) return alert('오인보고서 데이터를 찾을 수 없습니다.');
+    openFalseWorkspace(reportId, detail);
+  } catch (e) {
+    alert(`불러오기 실패: ${e.message}`);
+  }
+};
+
+async function saveFalseReport() {
+  if (!activeFalseCase || !aptAuth.currentUser) return;
+  const btn = document.getElementById('btnSaveFalse');
+  btn.disabled = true; btn.textContent = '⏳ 저장 중...';
+  try {
+    const d = collectFalseData();
+    const id = activeFalseCase.id;
+    const savedAtIso = new Date().toISOString();
+    const savedAtStr = nowStr();
+    const title = `소방활동(오인)상황보고서-${d.falseNo || ''} ${d.target || ''}`.trim();
+    const detail = { ...d, id, title, savedAt: savedAtIso, savedAtStr };
+    const idx = {
+      id, title, falseNo: d.falseNo, center: d.center, cause: d.cause,
+      dispatchTime: `${d.date} ${d.tRecv}`.trim(), authorName: d.author,
+      savedAt: savedAtIso, savedAtStr
+    };
+    await Promise.all([
+      aptDb.ref(`false_reports_detail/${id}`).set(detail),
+      aptDb.ref(`false_reports_index/${id}`).set(idx)
+    ]);
+    document.getElementById('falseCaseHeading').textContent = `소방활동(오인)상황보고서-${d.falseNo || '신규'}`;
+    document.getElementById('falseSavedAt').textContent = `마지막 저장: ${savedAtStr}`;
+    showFalseBanner('✅ 오인보고서가 Firebase 보관함에 저장되었습니다.');
+    refreshArchiveList();
+  } catch (e) {
+    showFalseBanner(`❌ 저장 실패: ${e.message}`, true);
+  } finally {
+    btn.disabled = false; btn.textContent = '☁️ 오인 보관함 저장';
+  }
+}
+
+async function polishFalseSummaryWithAI() {
+  const raw = document.getElementById('fl_summary').value.trim();
+  if (!raw) return alert('먼저 개요란에 간단한 메모를 입력해 주세요.');
+  const apiKey = getApiKeyOrWarn();
+  if (!apiKey) return;
+  const btn = document.getElementById('btnFalseAi');
+  btn.disabled = true; btn.textContent = '⏳ 다듬는 중...';
+  try {
+    const cause = document.getElementById('fl_cause').value;
+    const target = document.getElementById('fl_target').value.trim();
+    const prompt = `당신은 서울 영등포소방서 재난조사팀 조사관입니다.
+아래 메모를 공식 「소방활동(오인)상황보고서」 개요 문체 1~2문장으로 다듬어 JSON으로 반환하세요.
+- 대상: ${target || '미상'}
+- 오인원인: ${cause}
+- 메모: "${raw}"
+- 예시 문체: "지나던 행인이 건물 옥상에서 연기와 빛이 반짝인다는 신고 건으로 소방대 출동하여 확인한바 건물 옥상 설치된 보일러 설비에서 발생된 수증기를 화재로 오인한 것으로 특이사항 없어 오인처리함."
+- 메모에 없는 사실은 절대 지어내지 마세요.
+출력 JSON: {"summary": "다듬어진 문장"}`;
+    const parsed = await callGeminiJsonWithFallback(apiKey, [{ text: prompt }]);
+    if (parsed.summary) document.getElementById('fl_summary').value = parsed.summary;
+    showFalseBanner('✨ AI가 오인보고서 개요 문장으로 깔끔하게 정리했습니다.');
+  } catch (e) {
+    showFalseBanner(`❌ AI 다듬기 실패: ${e.message}`, true);
+  } finally {
+    btn.disabled = false; btn.textContent = '✨ AI 문장 다듬기';
+  }
+}
+
+function copyFalseExcelRow() {
+  const d = collectFalseData();
+  const [, mm = '', dd = ''] = d.date.split('-');
+  const shortAddr = d.addr.replace(/^서울(특별시|시)?\s*영등포구\s*/, '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+  const row = [
+    d.falseNo, parseInt(mm, 10) || '', parseInt(dd, 10) || '', d.day, d.tRecv,
+    shortAddr, d.target, d.center, d.placeType, d.cause,
+    d.summary, d.detector, d.team, d.author
+  ].join('\t');
+  navigator.clipboard.writeText(row).then(() => {
+    showFalseBanner('📊 엑셀 대장 한 줄이 복사되었습니다! 엑셀 행에서 Ctrl+V로 붙여넣으세요.');
+  });
+}
+
+function buildFalseReportHtml() {
+  const d = collectFalseData();
+  const [yy = '', mm = '', dd = ''] = d.date.split('-');
+  const dateFmt = d.date ? `${yy}. ${parseInt(mm,10)}. ${parseInt(dd,10)}.(${d.day}) ${d.tRecv}~ ${d.tRet}` : `${d.tRecv}~ ${d.tRet}`;
+  const pTot = d.pFire + d.pPol, vTot = d.vFire + d.vPol;
+  const pText = `인원: ${pTot}명(소방 ${d.pFire}명, 경찰 ${d.pPol}명)`;
+  const vText = `차량: ${vTot}대(소방 ${d.vFire}대, 경찰 ${d.vPol}대)`;
+  return `<div style="font-family:'Malgun Gothic',sans-serif;color:#0f172a;">
+    <h2 style="text-align:center;font-size:20px;margin-bottom:10px;">소방활동(오인)상황보고서-${escapeHtml(d.falseNo)}</h2>
+    <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+      <tr>
+        <th style="border:1px solid #000;background:#f1f5f9;padding:6px;width:18%;">관할대</th>
+        <td style="border:1px solid #000;padding:6px;width:32%;">${escapeHtml(d.center)}안전센터 ${escapeHtml(d.centerLeader)}</td>
+        <th style="border:1px solid #000;background:#f1f5f9;padding:6px;width:18%;">NO</th>
+        <td style="border:1px solid #000;padding:6px;width:32%;">${escapeHtml(yy)} - ${escapeHtml(d.falseNo)}</td>
+      </tr>
+      <tr>
+        <th style="border:1px solid #000;background:#f1f5f9;padding:6px;">결재</th>
+        <td colspan="3" style="border:1px solid #000;padding:6px;">재난조사팀장 ${escapeHtml(d.teamLeader)} / 현장대응단장 ${escapeHtml(d.chief)}</td>
+      </tr>
+      <tr><th style="border:1px solid #000;background:#f1f5f9;padding:6px;">발생일시</th><td colspan="3" style="border:1px solid #000;padding:6px;">${escapeHtml(dateFmt)}<br>접수 ${escapeHtml(d.tRecv)}  출동 ${escapeHtml(d.tOut)}  도착 ${escapeHtml(d.tArr)}  오인 ${escapeHtml(d.tFalse)}  귀서 ${escapeHtml(d.tRet)}</td></tr>
+      <tr><th style="border:1px solid #000;background:#f1f5f9;padding:6px;">장소</th><td colspan="3" style="border:1px solid #000;padding:6px;">${escapeHtml(d.addr)}</td></tr>
+      <tr><th style="border:1px solid #000;background:#f1f5f9;padding:6px;">건물구조</th><td colspan="3" style="border:1px solid #000;padding:6px;">${escapeHtml(d.struct || '해당없음')}</td></tr>
+      <tr><th style="border:1px solid #000;background:#f1f5f9;padding:6px;">대상</th><td colspan="3" style="border:1px solid #000;padding:6px;">${escapeHtml(d.target)}</td></tr>
+      <tr><th style="border:1px solid #000;background:#f1f5f9;padding:6px;">신고자</th><td style="border:1px solid #000;padding:6px;">${escapeHtml(d.reporter || '미상')}</td><th style="border:1px solid #000;background:#f1f5f9;padding:6px;">관계자</th><td style="border:1px solid #000;padding:6px;">${escapeHtml(d.owner || '-')}</td></tr>
+      <tr><th style="border:1px solid #000;background:#f1f5f9;padding:6px;">원인</th><td colspan="3" style="border:1px solid #000;padding:6px;">${escapeHtml(d.cause)}</td></tr>
+      <tr><th style="border:1px solid #000;background:#f1f5f9;padding:10px 6px;">개요</th><td colspan="3" style="border:1px solid #000;padding:10px 6px;line-height:1.6;">${escapeHtml(d.summary)}</td></tr>
+      <tr><th style="border:1px solid #000;background:#f1f5f9;padding:6px;">출동소방력</th><td colspan="3" style="border:1px solid #000;padding:6px;">${escapeHtml(pText)}<br>${escapeHtml(vText)}</td></tr>
+      <tr><th style="border:1px solid #000;background:#f1f5f9;padding:6px;">비고</th><td colspan="3" style="border:1px solid #000;padding:6px;">${escapeHtml(d.note || '-')}</td></tr>
+      <tr><th style="border:1px solid #000;background:#f1f5f9;padding:6px;">작성자</th><td colspan="3" style="border:1px solid #000;padding:6px;text-align:center;">영등포소방서 &nbsp;&nbsp; 계급: 소방교 &nbsp;&nbsp; 성명: ${escapeHtml(d.author)}</td></tr>
+    </table>
+  </div>`;
+}
+
+async function copyFalseReportHtml() {
+  const html = buildFalseReportHtml();
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([html.replace(/<[^>]+>/g,'')], { type: 'text/plain' }) })]);
+    showFalseBanner('📋 오인보고서 서식이 복사되었습니다. 한글(HWP)에 Ctrl+V 하세요.');
+  } catch (e) {
+    alert('서식 복사 실패: ' + e.message);
+  }
+}
+
+function printFalseReport() {
+  const w = window.open('', '_blank', 'width=850,height=950');
+  if (!w) return alert('팝업 차단을 해제해주세요.');
+  w.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>오인보고서 인쇄</title><style>@page{size:A4;margin:15mm;} body{margin:0;padding:12px;}</style></head><body>${buildFalseReportHtml()}<script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>`);
+  w.document.close();
+}
+
+async function downloadFalseDocx() {
+  if (!window.docx) return alert('워드(.docx) 라이브러리를 불러오지 못했습니다.');
+  const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, AlignmentType, WidthType, TableLayoutType, ShadingType } = window.docx;
+  const d = collectFalseData();
+  const [yy = '', mm = '', dd = ''] = d.date.split('-');
+  const dateFmt = d.date ? `${yy}. ${parseInt(mm,10)}. ${parseInt(dd,10)}.(${d.day}) ${d.tRecv}~ ${d.tRet}` : `${d.tRecv}~ ${d.tRet}`;
+  const pTot = d.pFire + d.pPol, vTot = d.vFire + d.vPol;
+  const TABLE_W = 9600;
+  const cell = (text, isH = false, w = 2400, span = 1, align = AlignmentType.LEFT) => new TableCell({
+    columnSpan: span,
+    width: { size: w, type: WidthType.DXA },
+    shading: isH ? { type: ShadingType.CLEAR, fill: 'F1F5F9' } : undefined,
+    margins: { top: 80, bottom: 80, left: 100, right: 100 },
+    children: [new Paragraph({ alignment: align, children: [new TextRun({ text: String(text || ''), font: '맑은 고딕', size: 20, bold: isH })] })]
+  });
+
+  const doc = new Document({
+    sections: [{
+      properties: { page: { margin: { top: 900, right: 900, bottom: 900, left: 900 } } },
+      children: [
+        new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 180 }, children: [new TextRun({ text: `소방활동(오인)상황보고서-${d.falseNo}`, font: '맑은 고딕', size: 32, bold: true })] }),
+        new Table({
+          width: { size: TABLE_W, type: WidthType.DXA },
+          layout: TableLayoutType.FIXED,
+          columnWidths: [1800, 3000, 1800, 3000],
+          rows: [
+            new TableRow({ children: [cell('관할대', true, 1800, 1, AlignmentType.CENTER), cell(`${d.center}안전센터 ${d.centerLeader}`, false, 3000), cell('NO', true, 1800, 1, AlignmentType.CENTER), cell(`${yy} - ${d.falseNo}`, false, 3000)] }),
+            new TableRow({ children: [cell('결재', true, 1800, 1, AlignmentType.CENTER), cell(`재난조사팀장 ${d.teamLeader} / 현장대응단장 ${d.chief}`, false, 7800, 3)] }),
+            new TableRow({ children: [cell('발생일시', true, 1800, 1, AlignmentType.CENTER), cell(`${dateFmt}\n접수 ${d.tRecv}  출동 ${d.tOut}  도착 ${d.tArr}  오인 ${d.tFalse}  귀서 ${d.tRet}`, false, 7800, 3)] }),
+            new TableRow({ children: [cell('장소', true, 1800, 1, AlignmentType.CENTER), cell(d.addr, false, 7800, 3)] }),
+            new TableRow({ children: [cell('건물구조', true, 1800, 1, AlignmentType.CENTER), cell(d.struct || '해당없음', false, 7800, 3)] }),
+            new TableRow({ children: [cell('대상', true, 1800, 1, AlignmentType.CENTER), cell(d.target, false, 7800, 3)] }),
+            new TableRow({ children: [cell('신고자', true, 1800, 1, AlignmentType.CENTER), cell(d.reporter || '미상', false, 3000), cell('관계자', true, 1800, 1, AlignmentType.CENTER), cell(d.owner || '-', false, 3000)] }),
+            new TableRow({ children: [cell('원인', true, 1800, 1, AlignmentType.CENTER), cell(d.cause, false, 7800, 3)] }),
+            new TableRow({ children: [cell('개요', true, 1800, 1, AlignmentType.CENTER), cell(d.summary, false, 7800, 3)] }),
+            new TableRow({ children: [cell('출동소방력', true, 1800, 1, AlignmentType.CENTER), cell(`인원: ${pTot}명(소방 ${d.pFire}명, 경찰 ${d.pPol}명)\n차량: ${vTot}대(소방 ${d.vFire}대, 경찰 ${d.vPol}대)`, false, 7800, 3)] }),
+            new TableRow({ children: [cell('비고', true, 1800, 1, AlignmentType.CENTER), cell(d.note || '-', false, 7800, 3)] }),
+            new TableRow({ children: [cell('작성자', true, 1800, 1, AlignmentType.CENTER), cell(`영등포소방서    계급: 소방교    성명: ${d.author}`, false, 7800, 3, AlignmentType.CENTER)] })
+          ]
+        })
+      ]
+    }]
+  });
+  const blob = await Packer.toBlob(doc);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `소방활동(오인)상황보고서-${d.falseNo || '신규'}.docx`;
+  a.click();
 }
 
 // ===== 보관함 저장 =====
