@@ -3834,8 +3834,16 @@ async function runFalseOcrAutoFill() {
    - tRecv(신고접수시간), tArr(현장도착시간), tFalse(오인판정시간), tRet(귀서/종료시간)은 이미지에 적힌 시각 그대로 "HH:MM"으로 입력하세요.
    - tOut(출동시간)은 이미지의 '출동지령 시간'에 40초를 더한 뒤 결과의 "HH:MM"으로 입력하세요. (예: 출동지령이 18:51:30이면 +40초 = 18:52:10 → "18:52", 18:51:10이면 +40초 = 18:51:50 → "18:51", 초 단위가 안 보이면 출동지령 시각 +1분으로 처리)
 3. center는 ["여의도", "신길", "당산", "대림", "영등포"] 중 관할 안전센터 이름만 적으세요.
-4. cause는 반드시 아래 9가지 중 하나만 선택하세요:
-   "자동화재속보설비", "연기", "타는 냄새", "연막소독", "불빛반사", "비상경보오동작", "방화기도", "연통, 온돌", "기타"
+4. cause는 반드시 아래 9가지 기준에 맞춰 정확히 하나만 선택하세요:
+   - "자동화재속보설비": 자동화재속보설비(속보기)로 119에 자동 신고 접수된 건
+   - "비상경보오동작": 일반 감지기·발신기·경종·비상벨 오작동으로 사람이 신고한 건
+   - "연기": 수증기, 보일러 김, 조리 연기, 차량 배기가스·엔진과열 연기, 분진·먼지 등을 화재 연기로 오인한 건
+   - "타는 냄새": 연기 없이 음식물·전선·고무·플라스틱 등 타는 냄새(탄내)만 나서 신고한 건
+   - "연막소독": 방역·소독 연막을 화재로 오인한 건
+   - "불빛반사": 조명, 네온사인, 용접 불빛, 햇빛 반사, LED 등을 화염으로 오인한 건
+   - "방화기도": 방화 의심·미수 신고였으나 오인으로 판명된 건
+   - "연통, 온돌": 굴뚝·연통·아궁이·온돌 등에서 나온 정상 연기·열기를 오인한 건
+   - "기타": 위 8가지에 명확히 해당하지 않는 경우(장난신고, 단순 착오 등)
 5. 차량 건이면 struct는 "해당없음", placeType은 "자동차", target은 "차종(차량번호)" 형태로 적으세요.
 6. reporter(신고자) / owner(관계자)는 메모에 적힌 그대로 "성명(성별, 생년월일/직책 연락처)" 형태로 정리하세요.
 7. pFire(소방인원), pPol(경찰인원), vFire(소방차량), vPol(경찰차량)은 숫자(정수)만 추출하고, 모르면 null로 두세요.
@@ -3902,8 +3910,10 @@ async function runFalseOcrAutoFill() {
     setIf('fl_owner', p.owner);
 
     const validCauses = ['자동화재속보설비','연기','타는 냄새','연막소독','불빛반사','비상경보오동작','방화기도','연통, 온돌','기타'];
-    if (p.cause && validCauses.includes(p.cause)) {
-      document.getElementById('fl_cause').value = p.cause;
+    if (p.cause) {
+      const norm = String(p.cause).replace(/\s+/g, '');
+      const matched = validCauses.find(c => c.replace(/\s+/g, '') === norm);
+      if (matched) document.getElementById('fl_cause').value = matched;
     }
     setIf('fl_detector', p.detector);
     setIf('fl_summary', p.summary);
