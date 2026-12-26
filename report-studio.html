@@ -3954,11 +3954,20 @@ function copyFalseExcelRow() {
   const d = collectFalseData();
   const [, mm = '', dd = ''] = d.date.split('-');
   const shortAddr = d.addr.replace(/^서울(특별시|시)?\s*영등포구\s*/, '').replace(/\s*\([^)]*\)\s*$/, '').trim();
-  const cleanSummary = (d.excelSummary || d.summary || '').replace(/\r?\n/g, ' ').trim();
+  const clean = (v) => String(v || '').replace(/[\r\n\t]+/g, ' ').trim();
   const row = [
-    parseInt(mm, 10) || '', parseInt(dd, 10) || '', d.day, d.tRecv,
-    shortAddr, d.target, d.center, d.placeType, d.cause,
-    cleanSummary, '', d.team, d.author
+    parseInt(mm, 10) || '',
+    parseInt(dd, 10) || '',
+    clean(d.day),
+    clean(d.tRecv),
+    clean(shortAddr),
+    clean(d.target),
+    clean(d.center),
+    clean(d.placeType),
+    clean(d.cause),
+    clean(d.excelSummary || d.summary),
+    clean(d.team),
+    clean(d.author)
   ].join('\t');
   navigator.clipboard.writeText(row).then(() => {
     showFalseBanner('📊 엑셀 대장 한 줄 복사 완료! 엑셀 [월] 칸(B열)을 클릭하고 Ctrl+V 하세요.');
