@@ -3601,10 +3601,7 @@ function openPostcodeForFalse() {
   if (typeof daum === 'undefined' || !daum.Postcode) return alert('주소 검색 스크립트를 불러오지 못했습니다.');
   new daum.Postcode({
     oncomplete: (data) => {
-      const road = data.roadAddress || '';
-      const jibun = data.autoJibunAddress || data.jibunAddress || '';
-      const shortJibun = jibun.replace(/^서울(특별시)?\s*\S+구\s*/, '');
-      document.getElementById('fl_addr').value = shortJibun ? `${road} (${shortJibun})` : road;
+      document.getElementById('fl_addr').value = data.roadAddress || '';
     }
   }).open();
 }
@@ -3854,7 +3851,7 @@ async function runFalseOcrAutoFill() {
   "tFalse": "HH:MM 또는 null",
   "tRet": "HH:MM 또는 null",
   "center": "여의도|신길|당산|대림|영등포 중 하나 또는 null",
-  "addr": "도로명 (동 지번) 또는 null",
+  "addr": "도로명주소만 기재 (구주소·동·지번 제외, 예: 서울시 영등포구 여의대로 128) 또는 null",
   "target": "대상물명 또는 차종(차량번호) 또는 null",
   "placeType": "공동주택|일반업무|자동차 등 또는 null",
   "struct": "건물구조 또는 해당없음 또는 null",
@@ -3965,7 +3962,11 @@ async function polishFalseSummaryWithAI() {
 function copyFalseExcelRow() {
   const d = collectFalseData();
   const [, mm = '', dd = ''] = d.date.split('-');
-  const shortAddr = d.addr.replace(/^서울(특별시|시)?\s*영등포구\s*/, '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+  const shortAddr = d.addr
+    .replace(/^서울(특별시|시)?\s*영등포구\s*/, '')
+    .replace(/\s*\([^)]*\)\s*$/, '')
+    .replace(/^[가-힣0-9]+동\s+\d+(?:-\d+)?\s*,\s*/, '')
+    .trim();
   const clean = (v) => String(v || '').replace(/[\r\n\t]+/g, ' ').trim();
   const row = [
     parseInt(mm, 10) || '',                 // 1. 월
