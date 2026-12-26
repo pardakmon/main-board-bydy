@@ -118,10 +118,22 @@
   .false-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .false-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .false-grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-  @media (max-width: 760px) {
-    .false-grid, .false-grid-3, .false-grid-5 { grid-template-columns: 1fr 1fr; }
+  #falseWorkspace .field input,
+  #falseWorkspace .field select {
+    height: 44px;
+    line-height: 1.2;
+    min-width: 0;
   }
-
+  #falseWorkspace input[type="date"] {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    width: 100%;
+  }
+  @media (max-width: 760px) {
+    .false-grid { grid-template-columns: 1fr; }
+    .false-grid-3, .false-grid-5 { grid-template-columns: 1fr 1fr; }
+  }
   .archive-list { overflow-y: auto; flex: 1; padding-right: 2px; margin-top: 8px; max-height: 58vh; }
   .archive-item {
     border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px;
@@ -778,15 +790,15 @@
               <label>발생일자</label>
               <input type="date" id="fl_date">
             </div>
-            <div class="field" style="margin-bottom:0;">
+            <div class="field" style="margin-bottom:0; min-width:0;">
               <label>반별 / 담당자</label>
-              <div style="display:flex; gap:6px;">
-                <select id="fl_team" style="width:95px;">
+              <div style="display:flex; gap:6px; width:100%;">
+                <select id="fl_team" style="flex:0 0 88px; min-width:0;">
                   <option value="1팀">1팀</option>
                   <option value="2팀" selected>2팀</option>
                   <option value="3팀">3팀</option>
                 </select>
-                <input type="text" id="fl_author" value="김도율" style="flex:1;">
+                <input type="text" id="fl_author" value="김도율" style="flex:1; min-width:0;">
               </div>
             </div>
           </div>
