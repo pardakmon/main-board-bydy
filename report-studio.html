@@ -713,6 +713,25 @@
 
         <div id="falseBanner" class="status-banner"></div>
 
+        <!-- 📸 현장 메모 · 안전사고조사서 캡처 AI 자동 판독 -->
+        <div style="background:#eff6ff; border:1.5px solid #93c5fd; border-radius:12px; padding:12px; margin-bottom:12px;">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+            <span style="font-size:13px; font-weight:800; color:#1e40af;">📸 현장 메모 · 조사서 캡처 → AI 자동 채우기</span>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <input type="file" id="falseOcrInput" accept="image/*,.pdf,application/pdf" multiple style="display:none;" onchange="handleFalseOcrFiles(event)">
+              <input type="file" id="falseOcrCam" accept="image/*" capture="environment" style="display:none;" onchange="handleFalseOcrFiles(event)">
+              <button type="button" class="small secondary" onclick="document.getElementById('falseOcrCam').click()" style="background:#fff; border:1px solid #93c5fd; color:#1d4ed8; font-weight:800;">📷 촬영</button>
+              <button type="button" class="small secondary" onclick="document.getElementById('falseOcrInput').click()" style="background:#fff; border:1px solid #93c5fd; color:#1d4ed8; font-weight:800;">+ 사진/캡처 선택</button>
+              <button type="button" class="small" id="btnFalseOcrRun" onclick="runFalseOcrAutoFill()" style="background:#2563eb; color:#fff; font-weight:800;">✨ 판독해서 자동 입력</button>
+            </div>
+          </div>
+          <div id="falseOcrFileList" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:4px;"></div>
+          <div id="falseOcrStatus" style="font-size:11.5px; color:#475569; font-weight:600;">
+            수기 메모(신고자·관계자·차량 등)와 안전사고조사서 캡처(접수·출동·도착·오인·귀서 시간·동원력)를 함께 올리면 빈칸을 한 번에 채웁니다.
+          </div>
+        </div>
+
+
         <!-- 기본 문서 정보 -->
         <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px; padding:14px; margin-bottom:12px;">
           <div class="false-grid-3">
@@ -3658,6 +3677,8 @@ function createNewFalseCase() {
 }
 
 function openFalseWorkspace(id, d) {
+  clearFalseOcrFiles();
+  updateFalseForcePreview();
   activeCase = { mode: 'false', id, detail: d };
   activeFalseCase = { id, detail: d };
   document.getElementById('emptyWorkspace').style.display = 'none';
@@ -3723,6 +3744,168 @@ async function saveFalseReport() {
     showFalseBanner(`❌ 저장 실패: ${e.message}`, true);
   } finally {
     btn.disabled = false; btn.textContent = '☁️ 오인 보관함 저장';
+  }
+}
+
+// ===== 📸 현장 메모 · 안전사고조사서 캡처 AI 판독 → 오인보고서 자동 채우기 =====
+let falseOcrFiles = []; // [{ name, mimeType, base64 }]
+
+function clearFalseOcrFiles() {
+  falseOcrFiles = [];
+  const f1 = document.getElementById('falseOcrInput');
+  const f2 = document.getElementById('falseOcrCam');
+  if (f1) f1.value = '';
+  if (f2) f2.value = '';
+  renderFalseOcrFileList();
+  const st = document.getElementById('falseOcrStatus');
+  if (st) st.textContent = '수기 메모(신고자·관계자·차량 등)와 안전사고조사서 캡처(접수·출동·도착·오인·귀서 시간·동원력)를 함께 올리면 빈칸을 한 번에 채웁니다.';
+}
+
+function removeFalseOcrFile(idx) {
+  falseOcrFiles.splice(idx, 1);
+  renderFalseOcrFileList();
+}
+
+function renderFalseOcrFileList() {
+  const box = document.getElementById('falseOcrFileList');
+  if (!box) return;
+  box.innerHTML = falseOcrFiles.map((f, i) => `
+    <span style="display:inline-flex; align-items:center; gap:5px; background:#fff; border:1px solid #bfdbfe; color:#1e3a8a; font-size:11.5px; font-weight:700; padding:4px 8px; border-radius:6px;">
+      ${f.mimeType === 'application/pdf' ? '📄' : '🖼️'} ${escapeHtml(f.name)}
+      <span onclick="removeFalseOcrFile(${i})" style="cursor:pointer; color:#ef4444; font-weight:900;">✕</span>
+    </span>
+  `).join('');
+}
+
+async function handleFalseOcrFiles(event) {
+  const files = Array.from(event.target.files || []);
+  if (!files.length) return;
+  const st = document.getElementById('falseOcrStatus');
+  if (st) st.textContent = `⏳ 자료 ${files.length}개를 불러오는 중...`;
+  try {
+    for (const file of files) {
+      const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+      if (isPdf) {
+        falseOcrFiles.push(await readPdfFileToBase64(file));
+      } else if (file.type.startsWith('image/')) {
+        falseOcrFiles.push(await compressSupplementImageToBase64(file));
+      }
+    }
+    renderFalseOcrFileList();
+    if (st) st.textContent = `✅ ${falseOcrFiles.length}개 준비 완료! [✨ 판독해서 자동 입력] 버튼을 눌러주세요.`;
+  } catch (e) {
+    if (st) st.textContent = `❌ 파일 불러오기 실패: ${e.message}`;
+  } finally {
+    event.target.value = '';
+  }
+}
+
+async function runFalseOcrAutoFill() {
+  if (!falseOcrFiles.length) return alert('먼저 현장 메모 사진이나 캡처 이미지를 선택해 주세요.');
+  const apiKey = getApiKeyOrWarn();
+  if (!apiKey) return;
+
+  const btn = document.getElementById('btnFalseOcrRun');
+  const st = document.getElementById('falseOcrStatus');
+  btn.disabled = true; btn.textContent = '⏳ 판독 중...';
+  if (st) st.textContent = '✨ AI가 수기 메모와 캡처 화면의 시간·인적사항·차량·동원력을 판독 중입니다...';
+
+  const prompt = `당신은 서울 영등포소방서 재난조사팀 오인보고서 입력 AI 비서입니다.
+첨부된 모든 이미지/PDF(현장 수기 메모, 출동지령·안전사고조사서 캡처 등)를 종합 판독해 아래 JSON 스키마로만 정확히 추출하세요.
+
+[판독 및 작성 규칙]
+1. 이미지에서 확인되지 않는 항목은 절대 추측하지 말고 null 또는 "" 로 두세요.
+2. date는 "YYYY-MM-DD" 형식, 모든 시각(tRecv, tOut, tArr, tFalse, tRet)은 24시간제 "HH:MM" 형식으로 맞추세요.
+   - tRecv: 신고접수시간 / tOut: 출동지령(출동)시간 / tArr: 현장도착시간 / tFalse: 오인판정(오인잡은)시간 / tRet: 귀서(종료/철수)시간
+3. center는 ["여의도", "신길", "당산", "대림", "영등포"] 중 관할 안전센터 이름만 적으세요.
+4. cause는 반드시 아래 9가지 중 하나만 선택하세요:
+   "자동화재속보설비", "연기", "타는 냄새", "연막소독", "불빛반사", "비상경보오동작", "방화기도", "연통, 온돌", "기타"
+5. 차량 건이면 struct는 "해당없음", placeType은 "자동차", target은 "차종(차량번호)" 형태로 적으세요.
+6. reporter(신고자) / owner(관계자)는 메모에 적힌 그대로 "성명(성별, 생년월일/직책 연락처)" 형태로 정리하세요.
+7. pFire(소방인원), pPol(경찰인원), vFire(소방차량), vPol(경찰차량)은 숫자(정수)만 추출하고, 모르면 null로 두세요.
+8. polUnit은 출동한 지구대·파출소명(예: "여의도지구대", "신길지구대"), note는 "※ OO지구대 N명 현장 출동함" 형태(다른 특이사항이 있으면 함께 기재).
+9. summary는 판독된 신고 내용과 현장 확인 결과를 공식 「소방활동(오인)상황보고서」 개요 문체 1~2문장("~신고 건으로 소방대 출동하여 확인한바 ~로 화재징후 및 특이사항 없어 오인처리함.")으로 다듬으세요.
+10. readMemo에는 판독이 불확실하거나 사용자가 꼭 눈으로 재확인해야 할 글씨(흐릿한 전화번호, 차량번호 등)가 있으면 짧게 적어주세요.
+
+[출력 JSON 스키마]
+{
+  "date": "YYYY-MM-DD 또는 null",
+  "tRecv": "HH:MM 또는 null",
+  "tOut": "HH:MM 또는 null",
+  "tArr": "HH:MM 또는 null",
+  "tFalse": "HH:MM 또는 null",
+  "tRet": "HH:MM 또는 null",
+  "center": "여의도|신길|당산|대림|영등포 중 하나 또는 null",
+  "addr": "도로명 (동 지번) 또는 null",
+  "target": "대상물명 또는 차종(차량번호) 또는 null",
+  "placeType": "공동주택|일반업무|자동차 등 또는 null",
+  "struct": "건물구조 또는 해당없음 또는 null",
+  "reporter": "신고자 정보 또는 null",
+  "owner": "관계자 정보 또는 null",
+  "cause": "9종 중 하나 또는 null",
+  "detector": "감지기종류 또는 null",
+  "summary": "개요 문장 또는 null",
+  "pFire": 숫자 또는 null,
+  "pPol": 숫자 또는 null,
+  "vFire": 숫자 또는 null,
+  "vPol": 숫자 또는 null,
+  "polUnit": "지구대명 또는 null",
+  "note": "비고 문구 또는 null",
+  "readMemo": "재확인 필요 사항 한 줄 요약"
+}`;
+
+  const parts = [{ text: prompt }];
+  falseOcrFiles.forEach(f => parts.push({ inlineData: { mimeType: f.mimeType, data: f.base64 } }));
+
+  try {
+    const p = await callGeminiJsonWithFallback(apiKey, parts);
+    const setIf = (id, val) => {
+      if (val === null || val === undefined || String(val).trim() === '') return;
+      const el = document.getElementById(id);
+      if (el) el.value = String(val).trim();
+    };
+
+    setIf('fl_date', p.date);
+    setIf('fl_tRecv', p.tRecv);
+    setIf('fl_tOut', p.tOut);
+    setIf('fl_tArr', p.tArr);
+    setIf('fl_tFalse', p.tFalse);
+    setIf('fl_tRet', p.tRet);
+
+    if (p.center && CENTER_LEADERS[p.center]) {
+      document.getElementById('fl_center').value = p.center;
+      autoFillFalseCenterLeader();
+    }
+    setIf('fl_addr', p.addr);
+    setIf('fl_target', p.target);
+    setIf('fl_placeType', p.placeType);
+    setIf('fl_struct', p.struct);
+    setIf('fl_reporter', p.reporter);
+    setIf('fl_owner', p.owner);
+
+    const validCauses = ['자동화재속보설비','연기','타는 냄새','연막소독','불빛반사','비상경보오동작','방화기도','연통, 온돌','기타'];
+    if (p.cause && validCauses.includes(p.cause)) {
+      document.getElementById('fl_cause').value = p.cause;
+    }
+    setIf('fl_detector', p.detector);
+    setIf('fl_summary', p.summary);
+    if (p.pFire != null) setIf('fl_pFire', p.pFire);
+    if (p.pPol != null) setIf('fl_pPol', p.pPol);
+    if (p.vFire != null) setIf('fl_vFire', p.vFire);
+    if (p.vPol != null) setIf('fl_vPol', p.vPol);
+    setIf('fl_polUnit', p.polUnit);
+    setIf('fl_note', p.note);
+
+    updateFalseForcePreview();
+
+    const memo = p.readMemo ? ` (확인 권장: ${p.readMemo})` : '';
+    if (st) st.textContent = `✅ 자동 입력 완료! 오인번호·흐릿한 숫자만 확인 후 저장/출력하세요.${memo}`;
+    showFalseBanner(`✨ 사진 판독 완료!${memo}`);
+  } catch (e) {
+    if (st) st.textContent = `❌ 판독 실패: ${e.message}`;
+    showFalseBanner(`❌ 사진 판독 실패: ${e.message}`, true);
+  } finally {
+    btn.disabled = false; btn.textContent = '✨ 판독해서 자동 입력';
   }
 }
 
