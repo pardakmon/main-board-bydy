@@ -3561,8 +3561,8 @@ function dataUrlToUint8Array(dataUrl) {
 async function downloadDocxWithPhotos() {
   if (!activeCase || !window.docx) return alert('워드(.docx) 라이브러리를 불러오지 못했습니다.');
   try {
-    const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, ImageRun, AlignmentType, WidthType, BorderStyle, ShadingType, PageBreak } = window.docx;
-    const title = document.getElementById('repTitle').value.trim() || '조사서';
+    const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, ImageRun, AlignmentType, WidthType, TableLayoutType, BorderStyle, ShadingType, PageBreak } = window.docx;
+    const TABLE_W = 9600; // A4 본문 폭에 맞춘 고정 너비 (twips)
     const defs = getSectionsDef(activeCase.mode);
     const compositeFp = await renderCompositeFloorplan();
 
@@ -3680,19 +3680,21 @@ async function downloadDocxWithPhotos() {
         const vLabel = activeCase.mode === 'traffic' ? '시사점' : '추가 확인·감정 포인트';
 
         children.push(new Table({
-          width: { size: 100, type: WidthType.PERCENTAGE },
+          width: { size: TABLE_W, type: WidthType.DXA },
+          layout: TableLayoutType.FIXED,
+          columnWidths: [1800, 7800],
           rows: [
             new TableRow({ children: [new TableCell({
-              columnSpan: 2, width: { size: 100, type: WidthType.PERCENTAGE },
+              columnSpan: 2, width: { size: TABLE_W, type: WidthType.DXA },
               margins: { top: 80, bottom: 80, left: 80, right: 80 },
               children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new ImageRun({ data: dataUrlToUint8Array(p.dataUrl), transformation: { width: pw, height: ph } })] })]
             })] }),
             new TableRow({ children: [
-              new TableCell({ width: { size: 18, type: WidthType.PERCENTAGE }, shading: { type: ShadingType.CLEAR, fill: 'E2E8F0' }, margins: { top: 60, bottom: 60, left: 80, right: 80 }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: `사진 ${idx+1}`, font: '맑은 고딕', size: 19, bold: true })] })] }),
-              new TableCell({ width: { size: 82, type: WidthType.PERCENTAGE }, margins: { top: 60, bottom: 60, left: 80, right: 80 }, children: [new Paragraph({ children: [new TextRun({ text: titleLine, font: '맑은 고딕', size: 19, bold: true })] })] })
+              new TableCell({ width: { size: 1800, type: WidthType.DXA }, shading: { type: ShadingType.CLEAR, fill: 'E2E8F0' }, margins: { top: 60, bottom: 60, left: 80, right: 80 }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: `사진 ${idx+1}`, font: '맑은 고딕', size: 19, bold: true })] })] }),
+              new TableCell({ width: { size: 7800, type: WidthType.DXA }, margins: { top: 60, bottom: 60, left: 80, right: 80 }, children: [new Paragraph({ children: [new TextRun({ text: titleLine, font: '맑은 고딕', size: 19, bold: true })] })] })
             ] }),
             new TableRow({ children: [new TableCell({
-              columnSpan: 2, width: { size: 100, type: WidthType.PERCENTAGE },
+              columnSpan: 2, width: { size: TABLE_W, type: WidthType.DXA },
               margins: { top: 70, bottom: 70, left: 80, right: 80 },
               children: [
                 new Paragraph({ children: [new TextRun({ text: `○ 소견: ${p.description || '[확인 필요]'}`, font: '맑은 고딕', size: 18 })] }),
