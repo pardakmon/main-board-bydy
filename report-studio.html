@@ -865,6 +865,10 @@
             </div>
             <textarea id="fl_summary" rows="3" placeholder="대충 메모만 적고 [✨ AI 문장 다듬기]를 누르세요.&#10;예: 행인이 옥상 연기·빛 반짝인다고 신고, 가보니 보일러 설비 수증기, 특이사항 없음"></textarea>
           </div>
+          <div class="field" style="margin-bottom:0;">
+            <label style="color:#0f766e;">📊 엑셀 대장용 한 줄 요약 (오인내용 열에 복사됨)</label>
+            <input type="text" id="fl_excelSummary" placeholder="AI 판독/다듬기 시 자동 생성 (예: 건물 옥상 보일러 설비에서 발생한 수증기를 화재로 오인함)">
+          </div>
         </div>
 
         <!-- 출동소방력 및 비고 -->
@@ -3653,6 +3657,7 @@ function collectFalseData() {
     cause: document.getElementById('fl_cause').value,
     detector: '',
     summary: document.getElementById('fl_summary').value.trim(),
+    excelSummary: document.getElementById('fl_excelSummary').value.trim(),
     pFire: pF, pPol: pP, vFire: vF, vPol: vP,
     polUnit: document.getElementById('fl_polUnit').value.trim(),
     note: document.getElementById('fl_note').value.trim(),
@@ -3691,7 +3696,7 @@ function openFalseWorkspace(id, d) {
   set('fl_tRecv', d.tRecv); set('fl_tOut', d.tOut); set('fl_tArr', d.tArr); set('fl_tFalse', d.tFalse); set('fl_tRet', d.tRet);
   set('fl_addr', d.addr); set('fl_target', d.target); set('fl_placeType', d.placeType); set('fl_struct', d.struct);
   set('fl_reporter', d.reporter); set('fl_owner', d.owner); set('fl_cause', d.cause || '연기'); set('fl_detector', d.detector);
-  set('fl_summary', d.summary); set('fl_pFire', d.pFire || ''); set('fl_pPol', d.pPol || '');
+  set('fl_summary', d.summary); set('fl_excelSummary', d.excelSummary); set('fl_pFire', d.pFire || ''); set('fl_pPol', d.pPol || '');
   set('fl_vFire', d.vFire || ''); set('fl_vPol', d.vPol || ''); set('fl_polUnit', d.polUnit); set('fl_note', d.note);
 
   document.getElementById('falseCaseHeading').textContent = `소방활동(오인)상황보고서-${d.falseNo || '신규'}`;
@@ -3845,7 +3850,8 @@ async function runFalseOcrAutoFill() {
   "owner": "관계자 정보 또는 null",
   "cause": "9종 중 하나 또는 null",
   "detector": "감지기종류 또는 null",
-  "summary": "개요 문장 또는 null",
+  "summary": "보고서용 상세 개요 문장 또는 null",
+  "excelSummary": "엑셀 대장 오인내용 열용 핵심 1줄 요약 (20~35자 내외, 예: 건물 옥상 보일러 설비에서 발생한 수증기를 화재로 오인함) 또는 null",
   "pFire": 숫자 또는 null,
   "pPol": 숫자 또는 null,
   "vFire": 숫자 또는 null,
@@ -3890,6 +3896,7 @@ async function runFalseOcrAutoFill() {
     }
     setIf('fl_detector', p.detector);
     setIf('fl_summary', p.summary);
+    setIf('fl_excelSummary', p.excelSummary);
     if (p.pFire != null) setIf('fl_pFire', p.pFire);
     if (p.pPol != null) {
       setIf('fl_pPol', p.pPol);
@@ -3930,10 +3937,12 @@ async function polishFalseSummaryWithAI() {
 - 메모: "${raw}"
 - 예시 문체: "지나던 행인이 건물 옥상에서 연기와 빛이 반짝인다는 신고 건으로 소방대 출동하여 확인한바 건물 옥상 설치된 보일러 설비에서 발생된 수증기를 화재로 오인한 것으로 특이사항 없어 오인처리함."
 - 메모에 없는 사실은 절대 지어내지 마세요.
-출력 JSON: {"summary": "다듬어진 문장"}`;
+- excelSummary는 엑셀 대장 '오인내용' 칸에 들어갈 수 있게 핵심 원인만 20~35자 내외 1줄로 아주 간결하게 요약하세요. (예: "건물 옥상 보일러 설비에서 발생한 수증기를 화재로 오인함")
+출력 JSON: {"summary": "보고서용 상세 개요", "excelSummary": "엑셀용 한 줄 요약"}`;
     const parsed = await callGeminiJsonWithFallback(apiKey, [{ text: prompt }]);
     if (parsed.summary) document.getElementById('fl_summary').value = parsed.summary;
-    showFalseBanner('✨ AI가 오인보고서 개요 문장으로 깔끔하게 정리했습니다.');
+    if (parsed.excelSummary) document.getElementById('fl_excelSummary').value = parsed.excelSummary;
+    showFalseBanner('✨ AI가 보고서용 개요와 엑셀용 한 줄 요약을 함께 정리했습니다.');
   } catch (e) {
     showFalseBanner(`❌ AI 다듬기 실패: ${e.message}`, true);
   } finally {
@@ -3945,13 +3954,14 @@ function copyFalseExcelRow() {
   const d = collectFalseData();
   const [, mm = '', dd = ''] = d.date.split('-');
   const shortAddr = d.addr.replace(/^서울(특별시|시)?\s*영등포구\s*/, '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+  const cleanSummary = (d.excelSummary || d.summary || '').replace(/\r?\n/g, ' ').trim();
   const row = [
-    d.falseNo, parseInt(mm, 10) || '', parseInt(dd, 10) || '', d.day, d.tRecv,
+    parseInt(mm, 10) || '', parseInt(dd, 10) || '', d.day, d.tRecv,
     shortAddr, d.target, d.center, d.placeType, d.cause,
-    d.summary, d.detector, d.team, d.author
+    cleanSummary, '', d.team, d.author
   ].join('\t');
   navigator.clipboard.writeText(row).then(() => {
-    showFalseBanner('📊 엑셀 대장 한 줄이 복사되었습니다! 엑셀 행에서 Ctrl+V로 붙여넣으세요.');
+    showFalseBanner('📊 엑셀 대장 한 줄 복사 완료! 엑셀 [월] 칸(B열)을 클릭하고 Ctrl+V 하세요.');
   });
 }
 
