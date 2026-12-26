@@ -831,7 +831,35 @@
             </div>
             <div class="field" style="margin-bottom:0;">
               <label>화재장소(대상구분 · 엑셀용)</label>
-              <input type="text" id="fl_placeType" placeholder="예: 공동주택, 일반업무, 자동차">
+              <select id="fl_placeType">
+                <option value="">선택</option>
+                <option value="단독주택">단독주택</option>
+                <option value="공동주택">공동주택</option>
+                <option value="주거기타">주거기타</option>
+                <option value="학교">학교</option>
+                <option value="연구,학원">연구,학원</option>
+                <option value="판매시설">판매시설</option>
+                <option value="업무시설">업무시설</option>
+                <option value="숙박시설">숙박시설</option>
+                <option value="종교시설">종교시설</option>
+                <option value="운동시설">운동시설</option>
+                <option value="의료시설">의료시설</option>
+                <option value="공장">공장</option>
+                <option value="창고">창고</option>
+                <option value="작업장">작업장</option>
+                <option value="동식물시설">동식물시설</option>
+                <option value="자동차시설">자동차시설</option>
+                <option value="위락시설">위락시설</option>
+                <option value="오락시설">오락시설</option>
+                <option value="음식점">음식점</option>
+                <option value="일상서비스">일상서비스</option>
+                <option value="비주거기타">비주거기타</option>
+                <option value="위험물,가스제조소등">위험물,가스제조소등</option>
+                <option value="차량">차량</option>
+                <option value="철도,선박,항공기">철도,선박,항공기</option>
+                <option value="임야">임야</option>
+                <option value="기타">기타</option>
+              </select>
             </div>
             <div class="field" style="margin-bottom:0;">
               <label>건물구조</label>
@@ -3593,7 +3621,7 @@ function showFalseBanner(msg, isErr = false) {
 function setFalseVehicleMode() {
   document.getElementById('fl_struct').value = '해당없음';
   if (!document.getElementById('fl_placeType').value) {
-    document.getElementById('fl_placeType').value = '자동차';
+    document.getElementById('fl_placeType').value = '차량';
   }
 }
 
@@ -3844,7 +3872,9 @@ async function runFalseOcrAutoFill() {
    - "방화기도": 방화 의심·미수 신고였으나 오인으로 판명된 건
    - "연통, 온돌": 굴뚝·연통·아궁이·온돌 등에서 나온 정상 연기·열기를 오인한 건
    - "기타": 위 8가지에 명확히 해당하지 않는 경우(장난신고, 단순 착오 등)
-5. 차량 건이면 struct는 "해당없음", placeType은 "자동차", target은 "차종(차량번호)" 형태로 적으세요.
+5. 차량 건이면 struct는 "해당없음", placeType은 "차량", target은 "차종(차량번호)" 형태로 적으세요.
+   - placeType(화재장소)은 반드시 아래 26개 중 하나만 정확히 선택하세요:
+     "단독주택", "공동주택", "주거기타", "학교", "연구,학원", "판매시설", "업무시설", "숙박시설", "종교시설", "운동시설", "의료시설", "공장", "창고", "작업장", "동식물시설", "자동차시설", "위락시설", "오락시설", "음식점", "일상서비스", "비주거기타", "위험물,가스제조소등", "차량", "철도,선박,항공기", "임야", "기타"
 6. reporter(신고자) / owner(관계자)는 메모에 적힌 그대로 "성명(성별, 생년월일/직책 연락처)" 형태로 정리하세요.
 7. pFire(소방인원), pPol(경찰인원), vFire(소방차량), vPol(경찰차량)은 숫자(정수)만 추출하고, 모르면 null로 두세요.
    - 특히 안전지도(출동현황) 캡처 사진의 **왼쪽 하단 '출동정보' 영역**을 집중적으로 확인하여 소방 출동인원(pFire)과 소방 차량 대수(vFire)를 정확히 파악해 입력하세요.
@@ -3904,7 +3934,17 @@ async function runFalseOcrAutoFill() {
     }
     setIf('fl_addr', p.addr);
     setIf('fl_target', p.target);
-    setIf('fl_placeType', p.placeType);
+    const validPlaceTypes = [
+      '단독주택','공동주택','주거기타','학교','연구,학원','판매시설','업무시설',
+      '숙박시설','종교시설','운동시설','의료시설','공장','창고','작업장',
+      '동식물시설','자동차시설','위락시설','오락시설','음식점','일상서비스',
+      '비주거기타','위험물,가스제조소등','차량','철도,선박,항공기','임야','기타'
+    ];
+    if (p.placeType) {
+      const normPt = String(p.placeType).replace(/\s+/g, '');
+      const matchedPt = validPlaceTypes.find(v => v.replace(/\s+/g, '') === normPt);
+      if (matchedPt) document.getElementById('fl_placeType').value = matchedPt;
+    }
     setIf('fl_struct', p.struct);
     setIf('fl_reporter', p.reporter);
     setIf('fl_owner', p.owner);
