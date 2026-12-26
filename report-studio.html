@@ -748,7 +748,7 @@
         <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px; padding:14px; margin-bottom:12px;">
           <div class="false-grid-3">
             <div class="field" style="margin-bottom:8px;">
-              <label>오인번호 (NO: 2026-OOO)</label>
+              <label id="fl_noLabel">오인번호 (NO: YYYY-OOO)</label>
               <input type="text" id="fl_no" placeholder="예: 249">
             </div>
             <div class="field" style="margin-bottom:8px;">
@@ -821,13 +821,13 @@
             </div>
           </div>
           <div class="field" style="margin-bottom:8px;">
-            <label>장소 (도로명 + 지번)</label>
-            <input type="text" id="fl_addr" placeholder="예: 서울시 영등포구 여의대로 128 (여의도동 20)">
+            <label>장소 (도로명)</label>
+            <input type="text" id="fl_addr" placeholder="예: 서울시 영등포구 문래로 197">
           </div>
           <div class="false-grid-3">
             <div class="field" style="margin-bottom:0;">
               <label>대상 (건물명·호실 / 차량·번호)</label>
-              <input type="text" id="fl_target" placeholder="예: LG트윈타워 동관">
+              <input type="text" id="fl_target" placeholder="예: 영등포소방서">
             </div>
             <div class="field" style="margin-bottom:0;">
               <label>화재장소(대상구분 · 엑셀용)</label>
@@ -835,7 +835,7 @@
             </div>
             <div class="field" style="margin-bottom:0;">
               <label>건물구조</label>
-              <input type="text" id="fl_struct" placeholder="예: 철근콘크리트조 13/3 연면적 99439㎡">
+              <input type="text" id="fl_struct" placeholder="예: 철근콘크리트조 4/1 연면적 1,000㎡">
             </div>
           </div>
         </div>
@@ -849,7 +849,7 @@
             </div>
             <div class="field" style="margin-bottom:0;">
               <label>관계자</label>
-              <input type="text" id="fl_owner" placeholder="예: 김철수(남, 보안반장 010-0000-0000)">
+              <input type="text" id="fl_owner" placeholder="예: 김철수(남, 89.4.10. 010-0000-0000)">
             </div>
           </div>
         </div>
@@ -3709,6 +3709,8 @@ function openFalseWorkspace(id, d) {
   set('fl_vFire', d.vFire || ''); set('fl_vPol', d.vPol || ''); set('fl_polUnit', d.polUnit); set('fl_note', d.note);
 
   document.getElementById('falseCaseHeading').textContent = `소방활동(오인)상황보고서-${d.falseNo || '신규'}`;
+  const noLabel = document.getElementById('fl_noLabel');
+  if (noLabel) noLabel.textContent = `오인번호 (NO: ${new Date().getFullYear()}-OOO)`;
   document.getElementById('falseSavedAt').textContent = `마지막 저장: ${d.savedAtStr || '-'}`;
   updateFalseForcePreview();
   renderArchiveList();
@@ -3828,7 +3830,7 @@ async function runFalseOcrAutoFill() {
 
 [판독 및 작성 규칙]
 1. 이미지에서 확인되지 않는 항목은 절대 추측하지 말고 null 또는 "" 로 두세요.
-2. date는 "YYYY-MM-DD" 형식, 모든 시각(tRecv, tOut, tArr, tFalse, tRet)은 24시간제 "HH:MM" 형식으로 맞추세요.
+2. date는 "YYYY-MM-DD" 형식(이미지에 연도가 안 보이거나 불명확하면 올해인 ${new Date().getFullYear()}년으로 기재), 모든 시각(tRecv, tOut, tArr, tFalse, tRet)은 24시간제 "HH:MM" 형식으로 맞추세요.
    - tRecv(신고접수시간), tArr(현장도착시간), tFalse(오인판정시간), tRet(귀서/종료시간)은 이미지에 적힌 시각 그대로 "HH:MM"으로 입력하세요.
    - tOut(출동시간)은 이미지의 '출동지령 시간'에 40초를 더한 뒤 결과의 "HH:MM"으로 입력하세요. (예: 출동지령이 18:51:30이면 +40초 = 18:52:10 → "18:52", 18:51:10이면 +40초 = 18:51:50 → "18:51", 초 단위가 안 보이면 출동지령 시각 +1분으로 처리)
 3. center는 ["여의도", "신길", "당산", "대림", "영등포"] 중 관할 안전센터 이름만 적으세요.
@@ -4003,7 +4005,7 @@ function buildFalseReportHtml() {
         <th style="border:1px solid #000;background:#f1f5f9;padding:6px;width:18%;">관할대</th>
         <td style="border:1px solid #000;padding:6px;width:32%;">${escapeHtml(d.center)}안전센터 ${escapeHtml(d.centerLeader)}</td>
         <th style="border:1px solid #000;background:#f1f5f9;padding:6px;width:18%;">NO</th>
-        <td style="border:1px solid #000;padding:6px;width:32%;">${escapeHtml(yy)} - ${escapeHtml(d.falseNo)}</td>
+        <td style="border:1px solid #000;padding:6px;width:32%;">${escapeHtml(yy || new Date().getFullYear())} - ${escapeHtml(d.falseNo)}</td>
       </tr>
       <tr>
         <th style="border:1px solid #000;background:#f1f5f9;padding:6px;">결재</th>
@@ -4066,7 +4068,7 @@ async function downloadFalseDocx() {
           layout: TableLayoutType.FIXED,
           columnWidths: [1800, 3000, 1800, 3000],
           rows: [
-            new TableRow({ children: [cell('관할대', true, 1800, 1, AlignmentType.CENTER), cell(`${d.center}안전센터 ${d.centerLeader}`, false, 3000), cell('NO', true, 1800, 1, AlignmentType.CENTER), cell(`${yy} - ${d.falseNo}`, false, 3000)] }),
+            new TableRow({ children: [cell('관할대', true, 1800, 1, AlignmentType.CENTER), cell(`${d.center}안전센터 ${d.centerLeader}`, false, 3000), cell('NO', true, 1800, 1, AlignmentType.CENTER), cell(`${yy || new Date().getFullYear()} - ${d.falseNo}`, false, 3000)] }),
             new TableRow({ children: [cell('결재', true, 1800, 1, AlignmentType.CENTER), cell(`재난조사팀장 ${d.teamLeader} / 현장대응단장 ${d.chief}`, false, 7800, 3)] }),
             new TableRow({ children: [cell('발생일시', true, 1800, 1, AlignmentType.CENTER), cell(`${dateFmt}\n접수 ${d.tRecv}  출동 ${d.tOut}  도착 ${d.tArr}  오인 ${d.tFalse}  귀서 ${d.tRet}`, false, 7800, 3)] }),
             new TableRow({ children: [cell('장소', true, 1800, 1, AlignmentType.CENTER), cell(d.addr, false, 7800, 3)] }),
