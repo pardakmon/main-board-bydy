@@ -3563,6 +3563,7 @@ async function downloadDocxWithPhotos() {
   try {
     const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, ImageRun, AlignmentType, WidthType, TableLayoutType, BorderStyle, ShadingType, PageBreak } = window.docx;
     const TABLE_W = 9600; // A4 본문 폭에 맞춘 고정 너비 (twips)
+    const title = document.getElementById('repTitle').value.trim() || '조사서';
     const defs = getSectionsDef(activeCase.mode);
     const compositeFp = await renderCompositeFloorplan();
 
@@ -3604,15 +3605,17 @@ async function downloadDocxWithPhotos() {
       children.push(
         new Paragraph({ spacing: { before: 180, after: 60 }, children: [new TextRun({ text: '[위치도 및 건물사진]', font: '맑은 고딕', size: 20, bold: true })] }),
         new Table({
-          width: { size: 100, type: WidthType.PERCENTAGE },
+          width: { size: TABLE_W, type: WidthType.DXA },
+          layout: TableLayoutType.FIXED,
+          columnWidths: [4800, 4800],
           rows: [
             new TableRow({ children: [
-              new TableCell({ width: { size: 50, type: WidthType.PERCENTAGE }, shading: { type: ShadingType.CLEAR, fill: 'F1F5F9' }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: '위치도', font: '맑은 고딕', size: 19, bold: true })] })] }),
-              new TableCell({ width: { size: 50, type: WidthType.PERCENTAGE }, shading: { type: ShadingType.CLEAR, fill: 'F1F5F9' }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: '건물사진', font: '맑은 고딕', size: 19, bold: true })] })] })
+              new TableCell({ width: { size: 4800, type: WidthType.DXA }, shading: { type: ShadingType.CLEAR, fill: 'F1F5F9' }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: '위치도', font: '맑은 고딕', size: 19, bold: true })] })] }),
+              new TableCell({ width: { size: 4800, type: WidthType.DXA }, shading: { type: ShadingType.CLEAR, fill: 'F1F5F9' }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: '건물사진', font: '맑은 고딕', size: 19, bold: true })] })] })
             ] }),
             new TableRow({ children: [
-              new TableCell({ width: { size: 50, type: WidthType.PERCENTAGE }, margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: makeCellImg(locationImg) }),
-              new TableCell({ width: { size: 50, type: WidthType.PERCENTAGE }, margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: makeCellImg(buildingImg) })
+              new TableCell({ width: { size: 4800, type: WidthType.DXA }, margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: makeCellImg(locationImg) }),
+              new TableCell({ width: { size: 4800, type: WidthType.DXA }, margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: makeCellImg(buildingImg) })
             ] })
           ]
         })
@@ -3632,10 +3635,12 @@ async function downloadDocxWithPhotos() {
       children.push(
         new Paragraph({ spacing: { before: 160, after: 60 }, children: [new TextRun({ text: `[기상 상태] (${lastFetchedWeatherObj.refTime || ''})`, font: '맑은 고딕', size: 19, bold: true })] }),
         new Table({
-          width: { size: 100, type: WidthType.PERCENTAGE },
+          width: { size: TABLE_W, type: WidthType.DXA },
+          layout: TableLayoutType.FIXED,
+          columnWidths: [1600, 1600, 1600, 1600, 1600, 1600],
           rows: [
-            new TableRow({ children: wCols.map(([h]) => new TableCell({ shading: { type: ShadingType.CLEAR, fill: 'F1F5F9' }, margins: { top: 50, bottom: 50, left: 50, right: 50 }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: h, font: '맑은 고딕', size: 18, bold: true })] })] })) }),
-            new TableRow({ children: wCols.map(([, v]) => new TableCell({ margins: { top: 50, bottom: 50, left: 50, right: 50 }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: String(v || ''), font: '맑은 고딕', size: 18 })] })] })) })
+            new TableRow({ children: wCols.map(([h]) => new TableCell({ width: { size: 1600, type: WidthType.DXA }, shading: { type: ShadingType.CLEAR, fill: 'F1F5F9' }, margins: { top: 50, bottom: 50, left: 50, right: 50 }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: h, font: '맑은 고딕', size: 18, bold: true })] })] })) }),
+            new TableRow({ children: wCols.map(([, v]) => new TableCell({ width: { size: 1600, type: WidthType.DXA }, margins: { top: 50, bottom: 50, left: 50, right: 50 }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: String(v || ''), font: '맑은 고딕', size: 18 })] })] })) })
           ]
         })
       );
