@@ -3969,19 +3969,19 @@ function copyFalseExcelRow() {
     .trim();
   const clean = (v) => String(v || '').replace(/[\r\n\t]+/g, ' ').trim();
   const row = [
-    parseInt(mm, 10) || '',                 // 1. 월
-    parseInt(dd, 10) || '',                 // 2. 일
-    clean(d.day),                           // 3. 요일
-    clean(d.tRecv),                         // 4. 출동
-    clean(shortAddr),                       // 5. 주소
-    clean(d.target),                        // 6. 대상
-    clean(d.center),                        // 7. 관할 (예: 여의도)
-    clean(d.placeType),                     // 8. 화재장소 (예: 일반업무)
-    clean(d.cause),                         // 9. 오인원인 (예: 연기)
-    clean(d.excelSummary || d.summary),     // 10. 오인내용 (한 줄 요약)
-    '',                                     // 11. 감지기종류 (빈칸 유지)
-    clean(d.team),                          // 12. 반별 (예: 2팀)
-    clean(d.author)                         // 13. 담당자 (예: 김도율)
+    parseInt(mm, 10) || '',                 // 1. B열: 월
+    parseInt(dd, 10) || '',                 // 2. C열: 일
+    clean(d.day),                           // 3. D열: 요일
+    clean(d.tRecv),                         // 4. E열: 출동
+    clean(shortAddr),                       // 5. F열: 주소 (신주소)
+    clean(d.target),                        // 6. G열: 대상
+    clean(d.center),                        // 7. H열: 관할 (여의도 등)
+    clean(d.placeType),                     // 8. I열: 화재장소
+    clean(d.cause),                         // 9. J열: 오인원인
+    clean(d.excelSummary || d.summary),     // 10. K열: 오인내용
+    '',                                     // 11. L열: 감지기종류 (빈칸 유지)
+    clean(d.team),                          // 12. M열: 반별
+    clean(d.author)                         // 13. N열: 담당자
   ].join('\t');
   navigator.clipboard.writeText(row).then(() => {
     showFalseBanner('📊 엑셀 대장 한 줄 복사 완료! 엑셀 [월] 칸(B열)을 클릭하고 Ctrl+V 하세요.');
