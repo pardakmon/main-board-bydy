@@ -844,25 +844,19 @@
 
         <!-- 오인원인 (9종) & 개요 + AI 정리 -->
         <div style="background:#fef2f2; border:1.5px solid #fca5a5; border-radius:12px; padding:14px; margin-bottom:12px;">
-          <div class="false-grid" style="margin-bottom:10px;">
-            <div class="field" style="margin-bottom:0;">
-              <label style="color:#b91c1c;">오인원인 (엑셀 9종 고정)</label>
-              <select id="fl_cause">
-                <option value="자동화재속보설비">자동화재속보설비</option>
-                <option value="연기" selected>연기</option>
-                <option value="타는 냄새">타는 냄새</option>
-                <option value="연막소독">연막소독</option>
-                <option value="불빛반사">불빛반사</option>
-                <option value="비상경보오동작">비상경보오동작</option>
-                <option value="방화기도">방화기도</option>
-                <option value="연통, 온돌">연통, 온돌</option>
-                <option value="기타">기타</option>
-              </select>
-            </div>
-            <div class="field" style="margin-bottom:0;">
-              <label style="color:#b91c1c;">감지기종류 (해당 시 · 엑셀용)</label>
-              <input type="text" id="fl_detector" placeholder="예: 광전식, 정온식 (미해당 시 비움)">
-            </div>
+          <div class="field" style="margin-bottom:10px;">
+            <label style="color:#b91c1c;">오인원인 (엑셀 9종 고정)</label>
+            <select id="fl_cause">
+              <option value="자동화재속보설비">자동화재속보설비</option>
+              <option value="연기" selected>연기</option>
+              <option value="타는 냄새">타는 냄새</option>
+              <option value="연막소독">연막소독</option>
+              <option value="불빛반사">불빛반사</option>
+              <option value="비상경보오동작">비상경보오동작</option>
+              <option value="방화기도">방화기도</option>
+              <option value="연통, 온돌">연통, 온돌</option>
+              <option value="기타">기타</option>
+            </select>
           </div>
           <div class="field" style="margin-bottom:8px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
@@ -878,7 +872,7 @@
           <div style="font-size:13px; font-weight:800; color:var(--navy); margin-bottom:8px;">🚒 출동소방력 · 비고 (합계 자동 계산)</div>
           <div class="false-grid-5" style="margin-bottom:8px;">
             <div class="field" style="margin-bottom:0;"><label>소방 인원</label><input type="number" min="0" id="fl_pFire" placeholder="0" oninput="updateFalseForcePreview()"></div>
-            <div class="field" style="margin-bottom:0;"><label>경찰 인원</label><input type="number" min="0" id="fl_pPol" placeholder="0" oninput="updateFalseForcePreview()"></div>
+            <div class="field" style="margin-bottom:0;"><label>경찰 인원</label><input type="number" min="0" id="fl_pPol" placeholder="0" oninput="autoCalcPoliceVeh(); updateFalseForcePreview()"></div>
             <div class="field" style="margin-bottom:0;"><label>소방 차량</label><input type="number" min="0" id="fl_vFire" placeholder="0" oninput="updateFalseForcePreview()"></div>
             <div class="field" style="margin-bottom:0;"><label>경찰 차량</label><input type="number" min="0" id="fl_vPol" placeholder="0" oninput="updateFalseForcePreview()"></div>
             <div class="field" style="margin-bottom:0;"><label>관할 지구대</label><input type="text" id="fl_polUnit" placeholder="여의도지구대" oninput="updateFalseForcePreview()"></div>
@@ -3599,6 +3593,11 @@ function openPostcodeForFalse() {
   }).open();
 }
 
+function autoCalcPoliceVeh() {
+  const pP = parseInt(document.getElementById('fl_pPol').value || '0', 10) || 0;
+  document.getElementById('fl_vPol').value = pP > 0 ? Math.floor(pP / 2) : '';
+}
+
 function updateFalseForcePreview() {
   const pF = parseInt(document.getElementById('fl_pFire').value || '0', 10) || 0;
   const pP = parseInt(document.getElementById('fl_pPol').value || '0', 10) || 0;
@@ -3652,7 +3651,7 @@ function collectFalseData() {
     reporter: document.getElementById('fl_reporter').value.trim(),
     owner: document.getElementById('fl_owner').value.trim(),
     cause: document.getElementById('fl_cause').value,
-    detector: document.getElementById('fl_detector').value.trim(),
+    detector: '',
     summary: document.getElementById('fl_summary').value.trim(),
     pFire: pF, pPol: pP, vFire: vF, vPol: vP,
     polUnit: document.getElementById('fl_polUnit').value.trim(),
@@ -3892,7 +3891,10 @@ async function runFalseOcrAutoFill() {
     setIf('fl_detector', p.detector);
     setIf('fl_summary', p.summary);
     if (p.pFire != null) setIf('fl_pFire', p.pFire);
-    if (p.pPol != null) setIf('fl_pPol', p.pPol);
+    if (p.pPol != null) {
+      setIf('fl_pPol', p.pPol);
+      if (p.vPol == null) setIf('fl_vPol', Math.floor(Number(p.pPol) / 2));
+    }
     if (p.vFire != null) setIf('fl_vFire', p.vFire);
     if (p.vPol != null) setIf('fl_vPol', p.vPol);
     setIf('fl_polUnit', p.polUnit);
